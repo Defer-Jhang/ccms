@@ -22,6 +22,10 @@ temperature = 0
 ChInSeries = 6
 
 
+class HeartbeatTimeoutError(RuntimeError):
+    """Raised when an MPD heartbeat timeout has closed a FlowControl Task."""
+
+
 class meas_api:
     def __init__(
         self,
@@ -84,7 +88,9 @@ class meas_api:
             self.serialboard_id = ""
             self.storehouse_id = ""
             self.mpd_heartbeat_timeout = self.vars["mpd_heartbeat_timeout"]
+            self.mpd_end_time = self.vars.get("mpd_end_time", 5)
             self.last_time = time.time()
+            self.end_step_started_at = None
         except Exception:
             self.influxdb_obj.write_log_influxdb("ERROR", f"Measurement method initialization failed {self.sbid}\n{self.logger.get_slim_error_log()}", self.sbid)
 
@@ -199,9 +205,88 @@ class meas_api:
         self.meas_map_obj = meas_map_obj
         self.mode = mode
 
+        # The last recipe step is allowed a shorter disconnect grace period.
+        # Start that period when the END request is accepted instead of using
+        # the timestamp of an older heartbeat ACK (which could otherwise make
+        # the task close too early or keep the normal 60-second timeout).
+        if mode == "Check" and self._is_stop_step():
+            self.last_heartbeat_timeout_time = time.time()
+            self.end_step_started_at = self.last_heartbeat_timeout_time
+        else:
+            self.end_step_started_at = None
+
+    @staticmethod
+    def _task_info_value(task_info, key, default=None):
+        """Read a scalar value from either TaskInfo or its test-double shape."""
+        try:
+            value = task_info.get(key)
+        except (AttributeError, KeyError, RuntimeError):
+            return default
+        if isinstance(value, dict):
+            value = value.get("0", default)
+        return default if value is None else value
+
+    def _is_stop_step(self):
+        """Return whether the currently active step is the recipe's END step."""
+        try:
+            task_info = self.meas_map_obj
+            if not task_info or not hasattr(task_info, "get"):
+                return False
+            current_step = self._task_info_value(task_info, "Step")
+            stop_step = self._task_info_value(task_info, "StopStep")
+            if current_step in (None, "") or stop_step in (None, ""):
+                return False
+            return int(current_step) == int(stop_step)
+        except (TypeError, ValueError, RuntimeError):
+            return False
+
+    def _get_heartbeat_timeout(self):
+        """Use the shorter configured timeout while processing the END step."""
+        timeout = self.mpd_end_time if self._is_stop_step() else self.mpd_heartbeat_timeout
+        try:
+            return max(float(timeout), 0.0)
+        except (TypeError, ValueError):
+            fallback = 5 if self._is_stop_step() else 60
+            return float(fallback)
+
+    def _raise_if_heartbeat_timeout(self, conn_obj):
+        """Close the Task when no MPD heartbeat ACK arrived in time."""
+        current_time = time.time()
+        heartbeat_timeout = self._get_heartbeat_timeout()
+        elapsed = current_time - self.last_heartbeat_timeout_time
+        if elapsed < heartbeat_timeout:
+            return
+
+        self.influxdb_obj.write_log_influxdb(
+            "ERROR",
+            f"CCMS Heartbeat Timeout "
+            f"[{self.sbid}] [timeout={heartbeat_timeout}] [{elapsed}]",
+            self.sbid,
+        )
+        self.logging.error(f"CCMS Heartbeat Timeout {self.sbid}")
+        try:
+            self.mssql_obj.clear_task_table(is_all_clear=False, sb_id=self.sbid)
+        except Exception as error:
+            # The socket/process must still leave the active state even if the
+            # database operation fails; TaskManager can then finish cleanup.
+            self.influxdb_obj.write_log_influxdb(
+                "ERROR",
+                f"Failed to clear timed-out Task [{self.sbid}]: {error}",
+                self.sbid,
+            )
+        finally:
+            # Do not add a fixed post-timeout sleep here.  The caller and
+            # TaskManager can only close the Task promptly after the socket and
+            # this process leave the active state.
+            try:
+                conn_obj.close()
+            except OSError:
+                pass
+        raise HeartbeatTimeoutError("Connection Closed")
+
     def set_heartbeat_timeout(self):
         self.last_heartbeat_timeout_time = time.time()
-        self.influxdb_obj.write_log_influxdb("DEBUG", f"Set heartbeat timeout {time.time()}", self.sbid)
+        # self.influxdb_obj.write_log_influxdb("DEBUG", f"Set heartbeat timeout {time.time()}", self.sbid)
 
     def run_meas(self, conn_obj):  # noqa: C901
         """
@@ -227,16 +312,8 @@ class meas_api:
                 conn_obj.settimeout(1)
                 conn_obj.sendall(struct.pack(">I", len(hb_data)) + hb_data)
                 # self.logging.info(f"CCMS heartbeat request {self.sbid} {tid}")
-                self.influxdb_obj.write_log_influxdb("DEBUG", f"CCMS2MPD heartbeat request [connected state] {self.sbid}", self.sbid)
+                self.influxdb_obj.write_log_influxdb("DEBUG", f"CCMS Heartbeat Request {self.sbid}", self.sbid)
                 self.last_heartbeat_sent_time = current_time
-            if current_time - self.last_heartbeat_timeout_time >= self.mpd_heartbeat_timeout:
-                self.influxdb_obj.write_log_influxdb("ERROR", f"CCMS2MPD heartbeat timeout [connected state] {self.sbid} {current_time} {self.last_heartbeat_timeout_time}", self.sbid)
-                self.logging.error(f"CCMS2MPD heartbeat timeout [connected state] {self.sbid}")
-                self.mssql_obj.clear_task_table(is_all_clear=False, sb_id=self.sbid)
-                time.sleep(3)
-                conn_obj.close()
-                raise RuntimeError("Connection Closed")
-
             # if self.meas_map_obj:
             # Nothing to do
             # if self.mode == "Init":
@@ -256,17 +333,23 @@ class meas_api:
                 self.storehouse_id = self.config_map.get("StoreHouseID")["0"]
                 self.config_map.pop("StoreHouseID", None)
                 self.config_map.pop("SerialBoardID", None)
-                request = self.config_map
-                request["StoreHouseID"] = {"0": self.storehouse_id}
-                request["SerialBoardID"] = {"0": self.serialboard_id}
-                request["ProtectBoardID"] = {"0": self.protectboard_id}
+                request = {
+                    "Msg": {"0": "Config"},
+                    "StoreHouseID": {"0": self.storehouse_id},
+                    "SerialBoardID": {"0": self.serialboard_id},
+                    "ProtectBoardID": {"0": self.protectboard_id},
+                }
+                request.update({
+                    key: value
+                    for key, value in self.config_map.items()
+                    if key not in {"Msg", "StoreHouseID", "SerialBoardID", "ProtectBoardID"}
+                })
                 request["TimerT2ms"] = {"0": T2Timer_ms}
                 request["TimerT2s"] = {"0": T2Timer_s}
                 # request["SerialBoardID"] = {"0": f"{self.serialboard_id}"}
-                request["Msg"] = {"0": "Config"}
                 request["Step"] = {"0": 0}
             # Send charging state check to measurement device
-            elif self.mode == "Check":
+            elif self.mode == "Check":  
                 task_info = self.meas_map_obj.get_task_info()
                 self.step = int(task_info.get("Step"))
                 request = {
@@ -278,20 +361,20 @@ class meas_api:
                 }
             # Send socket message
             if request != "":
-                self.influxdb_obj.write_log_influxdb("INFO", f"[SendMPD]\n {request}", self.sbid)
-                self.influxdb_obj.write_json_influxdb("INFO", "[SendMPD]\n" + self.influxdb_obj.reformat_json_horizontal(request), "request", self.sbid, f"SendMPD{self.mode}")
+                self.influxdb_obj.write_json_influxdb("INFO", "[ToMPD]\n" + self.influxdb_obj.reformat_json_horizontal(request), "request", self.sbid, f"SendMPD{self.mode}")
                 send_data = json.dumps(request).encode("utf-8")
                 conn_obj.settimeout(1)
                 conn_obj.sendall(struct.pack(">I", len(send_data)) + send_data)
                 if self.mode == "Config":
-                    self.mode = "Wait"
+                    self.mode = "W2002_Config"
                 elif self.mode == "Check":
-                    self.mode = "Polling"
+                    self.mode = "W2003_SwitchStep"
                 # self.logging.error(f"{send_data}")
+                self.influxdb_obj.write_log_influxdb("INFO", f"[ToMPD] [{self.mode}_{self.step}] [R{self.shid}] [{self.sbid}]", self.sbid)
 
             data = b""
             try:
-                conn_obj.settimeout(0.01)
+                conn_obj.settimeout(0.1)
                 header = conn_obj.recv(4)
                 if header != b"":
                     length = struct.unpack(">I", header)[0]
@@ -309,14 +392,15 @@ class meas_api:
                     response = {
                         "TimerT2ms": {"0": T2Timer_ms},
                         "TimerT2s": {"0": T2Timer_s},
+                        "RackID": {"0": self.shid}, 
                         "SerialBoardID": {"0": f"{self.serialboard_id}"},
-                        "Msg": {"0": "Polling"},
+                        "Msg": {"0": f"{self.mode}"},
                         "Step": {"0": self.step},
                     }
-                    self.influxdb_obj.write_log_influxdb("INFO", f"[RecvMPD]\n {data}", self.sbid)
+                    # self.influxdb_obj.write_log_influxdb("INFO", f"[ToCCMS]\n {data}", self.sbid)
                     self.backup_data = data
                     data = json.loads(data.decode())
-                    self.influxdb_obj.write_json_influxdb("INFO", "[RecvMPD]\n" + self.influxdb_obj.reformat_json_horizontal(data), "request", self.sbid, "RecvMPD")
+                    # self.influxdb_obj.write_json_influxdb("INFO", "[ToCCMS]\n" + self.influxdb_obj.reformat_json_horizontal(data), "request", self.sbid, "ToCCMS")
                     rsp = {
                         "DataType": {},
                         "ReturnCode": {"0": data.get("ReturnCode", {}).get("0", "")},
@@ -335,10 +419,11 @@ class meas_api:
                         hb_ack = json.dumps(hb_ack).encode("utf-8")
                         conn_obj.settimeout(1)
                         conn_obj.sendall(struct.pack(">I", len(hb_ack)) + hb_ack)
-                        # self.logging.info(f"ESP heartbeat request {self.sbid}") #{data.get("Tid")["0"]}
-                        self.influxdb_obj.write_log_influxdb("DEBUG", f"ESP2CCMS heartbeat request [connected state] {self.sbid}", self.sbid)
+                        # self.logging.info(f"MPD heartbeat request {self.sbid}") #{data.get("Tid")["0"]}
+                        self.influxdb_obj.write_log_influxdb("DEBUG", f"MPD Heartbeat Request {self.sbid}", self.sbid)
                     elif data.get("Msg")["0"] == "HeartbeatAck":
-                        # self.logging.debug(f"ESP heartbeat ack {self.sbid} {time.time() - self.last_heartbeat_sent_time:.02f}")
+                        # self.logging.debug(f"MPD heartbeat ack {self.sbid} {time.time() - self.last_heartbeat_sent_time:.02f}")
+                        self.influxdb_obj.write_log_influxdb("DEBUG", f"CCMS Heartbeat Ack {self.sbid}", self.sbid)
                         self.influxdb_obj.write_perf_influxdb("HeartbeatRspTime", float(f"{time.time() - self.last_heartbeat_sent_time:.02f}"), self.sbid, self.shid)
                         self.last_heartbeat_timeout_time = time.time()
                     # Return measurement data
@@ -357,8 +442,8 @@ class meas_api:
                         # meas_map_res = self.meas_map_obj.query_meas_map_by_serialboard(data.get("SerialBoardID", {}).get("0"), 1)
                         # monitor_data.append(self.data_reorganization(meas_map_res, data, current_position, [], []))
 
-                        self.influxdb_obj.write_json_influxdb("INFO", "[DataAckMPD]\n" + self.influxdb_obj.reformat_json_horizontal(response), "request", self.sbid, "DataAckMPD")
-                        self.influxdb_obj.write_json_influxdb("INFO", "[NormalData]\n" + self.influxdb_obj.format_df_mixed(pd.DataFrame(monitor_data)), "request", self.sbid, "NormalData")
+                        # self.influxdb_obj.write_json_influxdb("INFO", "[MPDAck]\n" + self.influxdb_obj.reformat_json_horizontal(response), "request", self.sbid, "MPDAck")
+                        self.influxdb_obj.write_json_influxdb("INFO", "[MeasData]\n" + self.influxdb_obj.format_df_mixed(pd.DataFrame(monitor_data)), "request", self.sbid, "MeasData")
                         # self.influxdb_obj.write_json_influxdb("INFO",json.dumps(response, indent=4))
                         send_data = json.dumps(response).encode("utf-8")
                         conn_obj.settimeout(1)
@@ -367,6 +452,7 @@ class meas_api:
                         meas_map_res = self.meas_map_obj.query_meas_map_by_serialboard(data.get("SerialBoardID", {}).get("0"), 1)
                         rsp["PalletID"]["0"] = "" if not meas_map_res else meas_map_res["PalletID"]
                         rsp["ProtectBoardID"]["0"] = data.get("ProtectBoardID", {}).get("0")
+                        self._raise_if_heartbeat_timeout(conn_obj)
                         return rsp, pd.DataFrame(monitor_data)
                     # Return ACK request
                     elif data.get("Msg")["0"] == "ACK":
@@ -377,6 +463,8 @@ class meas_api:
                             rsp["QRCodeID"][pos_key] = ""  # None if not meas_map_res else meas_map_res['QRCodeID']
                             rsp["PalletID"]["0"] = "" if not meas_map_res else meas_map_res["PalletID"]
                         rsp["ProtectBoardID"]["0"] = data.get("ProtectBoardID", {}).get("0")
+                        self.influxdb_obj.write_json_influxdb("INFO", "[MPDAck]\n" + self.influxdb_obj.reformat_json_horizontal(response), "request", self.sbid, "MPDAck")
+                        self._raise_if_heartbeat_timeout(conn_obj)
                         return rsp, None
                     # Return alarm request
                     elif data.get("Msg")["0"] == "ALARM":
@@ -415,16 +503,19 @@ class meas_api:
                         #         meas_map_res = self.meas_map_obj.query_meas_map_by_serialboard(data.get("SerialBoardID")["0"], 1)
                         #         monitor_data.append(self.data_reorganization(meas_map_res, data, current_position, position_value_to_key, sorted_position_values))
 
-                        self.influxdb_obj.write_json_influxdb("INFO", "[AlarmAckESP]\n" + self.influxdb_obj.reformat_json_horizontal(response), "request", self.sbid, "AlarmAckESP")
+                        # self.influxdb_obj.write_json_influxdb("INFO", "[AlarmAckESP]\n" + self.influxdb_obj.reformat_json_horizontal(response), "request", self.sbid, "AlarmAckESP")
                         self.influxdb_obj.write_json_influxdb("INFO", "[AlarmData]\n" + self.influxdb_obj.format_df_mixed(pd.DataFrame(monitor_data)), "request", self.sbid, "AlarmData")
                         # Preserve the original InfluxDB alarm records
                         # alongside the MSSQL snapshot.
                         # send_data = json.dumps(response).encode("utf-8")
                         # conn_obj.settimeout(1)
                         # conn_obj.sendall(struct.pack(">I", len(send_data)) + send_data)
+                        self._raise_if_heartbeat_timeout(conn_obj)
                         return rsp, pd.DataFrame(monitor_data)
+                self._raise_if_heartbeat_timeout(conn_obj)
                 return None, None
             except TimeoutError:
+                self._raise_if_heartbeat_timeout(conn_obj)
                 return None, None
             except ConnectionResetError:
                 raise
@@ -497,6 +588,10 @@ class meas_api:
             result[self.db_out[0]["field"][40]] = data.get(
                 "Status", {}
             ).get("0", 0)
+
+            result[self.db_out[0]["field"][41]] = data.get(
+                "RSSI", {}
+            ).get("0", "")
 
             result[self.db_out[0]["field"][5]] = meas_map_res["QRCodeID"]
 
@@ -664,16 +759,22 @@ class meas_api:
                 wire_volt.get("4", 0)
             ]
 
-            abnormal = [
-                (
-                    v >= int(
-                        self.config_map.get(
-                            "Cell_Delta_Wire_Voltage"
-                        )["0"]
-                    )
-                )
-                for v in values
-            ]
+            wire_voltage_threshold = self.config_map.get(
+                "Cell_Delta_Wire_Voltage"
+            )["0"]
+
+            if (
+                wire_voltage_threshold is None
+                or str(wire_voltage_threshold).strip() == ""
+            ):
+                # An empty recipe protection parameter disables this alarm.
+                abnormal = [False] * len(values)
+            else:
+                wire_voltage_threshold = int(wire_voltage_threshold)
+                abnormal = [
+                    value >= wire_voltage_threshold
+                    for value in values
+                ]
 
             error_pairs = []
             abnormal_start = None

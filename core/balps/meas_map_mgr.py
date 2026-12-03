@@ -221,8 +221,8 @@ class meas_map_api:
         try:
             return self.meas_map_pd[(self.meas_map_pd["StoreHouseID"] == int(storehouse_id))]
         except Exception:
-            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to query meas map using RackID [{storehouse_id}]\n{self.logger.get_slim_error_log()}", "system")
-            self.logging.error(f"Failed to query meas map using RackID [{storehouse_id}]\n{self.logger.get_slim_error_log()}")
+            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to query meas map using RackID [R{storehouse_id}]\n{self.logger.get_slim_error_log()}", "system")
+            self.logging.error(f"Failed to query meas map using RackID [R{storehouse_id}]\n{self.logger.get_slim_error_log()}")
 
     def query_meas_map_by_serialboard(self, serialboard_id, position_id):
         """
@@ -771,8 +771,8 @@ class meas_map_api:
             if storehouse_id in self.serial_board_list:
                 del self.serial_board_list[storehouse_id]
         except Exception:
-            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to delete SerialBoardIDs from Rack {storehouse_id}\n{self.logger.get_slim_error_log()}", "system")
-            self.logging.error(f"Failed to delete SerialBoardIDs from Rack {storehouse_id}\n{self.logger.get_slim_error_log()}")
+            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to delete SerialBoardIDs from Rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}", "system")
+            self.logging.error(f"Failed to delete SerialBoardIDs from Rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}")
 
     def add_serial_board_id_entry(self, storehouse_id, entry):
         """
@@ -795,7 +795,7 @@ class meas_map_api:
                 for data in entry:
                     self.serial_board_list[storehouse_id].append(data)
         except Exception:
-            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to add SerialBoardID [{entry}] to Rack {storehouse_id}\n{self.logger.get_slim_error_log()}", "system")
+            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to add SerialBoardID [{entry}] to Rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}", "system")
             self.logging.error(f"Failed to add SerialBoardID [{entry}] to rack cache\n{self.logger.get_slim_error_log()}")
 
     def check_storehouse_exists(self, storehouse_id):
@@ -818,8 +818,8 @@ class meas_map_api:
             if "StoreHouseID" in self.meas_map_pd.columns:
                 return storehouse_id in self.meas_map_pd["StoreHouseID"].values
         except Exception:
-            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to check rack {storehouse_id}\n{self.logger.get_slim_error_log()}", "system")
-            self.logging.error(f"Failed to check rack {storehouse_id}\n{self.logger.get_slim_error_log()}")
+            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to check rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}", "system")
+            self.logging.error(f"Failed to check rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}")
             raise
 
     def add_storehouse_entry(self, storehouse_id, entry):
@@ -841,8 +841,8 @@ class meas_map_api:
             if not self.check_storehouse_exists(storehouse_id):
                 self.meas_map_pd = pd.concat([self.meas_map_pd, entry], ignore_index=True)
         except Exception:
-            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to add rack {storehouse_id}\n{self.logger.get_slim_error_log()}", "system")
-            self.logging.error(f"Failed to add rack {storehouse_id}\n{self.logger.get_slim_error_log()}")
+            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to add rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}", "system")
+            self.logging.error(f"Failed to add rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}")
             raise
 
     def delete_storehouse_entry(self, storehouse_id):
@@ -863,8 +863,8 @@ class meas_map_api:
             if self.check_storehouse_exists(storehouse_id):
                 self.meas_map_pd = self.meas_map_pd[self.meas_map_pd["StoreHouseID"] != storehouse_id]
         except Exception:
-            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to delete rack {storehouse_id}\n{self.logger.get_slim_error_log()}", "system")
-            self.logging.error(f"Failed to delete rack {storehouse_id}\n{self.logger.get_slim_error_log()}")
+            self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to delete rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}", "system")
+            self.logging.error(f"Failed to delete rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}")
             raise
 
     def check_config_exists(self, serial_board_id):

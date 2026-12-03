@@ -1,0 +1,178 @@
+﻿{
+    "annotations":  {
+                        "list":  [
+                                     {
+                                         "builtIn":  1,
+                                         "datasource":  {
+                                                            "type":  "grafana",
+                                                            "uid":  "-- Grafana --"
+                                                        },
+                                         "enable":  true,
+                                         "hide":  true,
+                                         "iconColor":  "rgba(0, 211, 255, 1)",
+                                         "name":  "Annotations \u0026 Alerts",
+                                         "type":  "dashboard"
+                                     }
+                                 ]
+                    },
+    "editable":  true,
+    "fiscalYearStartMonth":  0,
+    "graphTooltip":  0,
+    "id":  null,
+    "links":  [
+
+              ],
+    "panels":  [
+                   {
+                       "datasource":  {
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB}"
+                                      },
+                       "gridPos":  {
+                                       "h":  10,
+                                       "w":  6,
+                                       "x":  0,
+                                       "y":  0
+                                   },
+                       "id":  2,
+                       "options":  {
+                                       "code":  {
+                                                    "language":  "plaintext",
+                                                    "showLineNumbers":  false,
+                                                    "showMiniMap":  false
+                                                },
+                                       "content":  "\u003ch2 style=\"text-align: left; font-size: 32px; color: #FFD700;\"\u003e\n  RealTime\n\u003c/h2\u003e\n\u003cdiv style=\"margin-bottom: 5px; text-align: left;\"\u003e\n\u003ca href=\"http://${ip}:3000/d/rt-rack-shared-v1/realtime-rack-data-template-1?orgId=1\u0026refresh=5s\u0026from=now-1m\u0026to=now\u0026var-ip=${ip}\" target=\"_blank\" style=\"font-size:32px;\"\u003e\nAll Rack View\n\u003c/a\u003e\n\u003c/div\u003e",
+                                       "mode":  "markdown"
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB}"
+                                                          },
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "transparent":  true,
+                       "type":  "text"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB}"
+                                      },
+                       "gridPos":  {
+                                       "h":  10,
+                                       "w":  6,
+                                       "x":  6,
+                                       "y":  0
+                                   },
+                       "id":  1,
+                       "options":  {
+                                       "code":  {
+                                                    "language":  "plaintext",
+                                                    "showLineNumbers":  false,
+                                                    "showMiniMap":  false
+                                                },
+                                       "content":  "\u003ch2 style=\"text-align: left; font-size: 32px; color: #FFD700;\"\u003e\n  Query Data\n\u003c/h2\u003e\n\u003cdiv style=\"margin-bottom: 5px;\"\u003e\n\u003ca href=\"http://${ip}:3000/d/kwxYjmO9rD/alarm-monitor?orgId=1\u0026refresh=1\u0026refresh=5s\u0026from=now-24h\u0026to=now\u0026var-ip=${ip}\" target=\"_blank\" style=\"font-size:32px;\"\u003e\nAlarm Monitor\n\u003c/a\u003e\n\u003c/div\u003e\n\u003cbr\u003e\n\u003cdiv style=\"margin-bottom: 5px;\"\u003e\n\u003ca href=\"http://${ip}:3000/d/Q0xr9badTd/serialboardid-data-query-optimized?orgId=1\u0026refresh=5s\u0026from=now-5m\u0026to=now\u0026var-ip=${ip}\" target=\"_blank\" style=\"font-size:32px;\"\u003e\nSerialboardID Search\n\u003c/a\u003e\n\u003c/div\u003e\n\u003cbr\u003e\n\u003cdiv style=\"margin-bottom: 5px;\"\u003e\n\u003ca href=\"http://${ip}:3000/d/3V4YSa11zC/cell-data-query-optimized?orgId=1\u0026refresh=5s\u0026from=now-5m\u0026to=now\u0026var-ip=${ip}\" target=\"_blank\" style=\"font-size:32px;\"\u003e\nQRCode Search\n\u003c/a\u003e\n\u003c/div\u003e\n\u003cbr\u003e\n\u003cdiv style=\"margin-bottom: 5px;\"\u003e\n\u003ca href=\"http://${ip}:3000/d/1WwjSqBiXv/rack-data-query-optimized?orgId=1\u0026refresh=5s\u0026from=now-5m\u0026to=now\u0026var-ip=${ip}\" target=\"_blank\" style=\"font-size:32px;\"\u003e\nRackID Search\n\u003c/a\u003e\n\u003c/div\u003e\n\u003cbr\u003e\n\u003cdiv style=\"margin-bottom: 5px;\"\u003e\n\u003ca href=\"http://${ip}:3000/d/dg5cbvz3whr7kf/rack-data-query-template-1?orgId=1\u0026refresh=3s\u0026from=now-5m\u0026to=now\u0026var-ip=${ip}\" target=\"_blank\" style=\"font-size:32px;\"\u003e\nRackID Search (Template 1)\n\u003c/a\u003e\n\u003c/div\u003e",
+                                       "mode":  "markdown"
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB}"
+                                                          },
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "transparent":  true,
+                       "type":  "text"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB}"
+                                      },
+                       "gridPos":  {
+                                       "h":  10,
+                                       "w":  10,
+                                       "x":  12,
+                                       "y":  0
+                                   },
+                       "id":  3,
+                       "options":  {
+                                       "code":  {
+                                                    "language":  "plaintext",
+                                                    "showLineNumbers":  false,
+                                                    "showMiniMap":  false
+                                                },
+                                       "content":  "\u003ch2 style=\"text-align: left; font-size: 32px; color: #FFD700;\"\u003e\n  System\n\u003c/h2\u003e\n\u003cdiv style=\"margin-bottom: 5px;\"\u003e\n\u003ca href=\"http://${ip}:3000/d/GXhYV6QAmS/logger-data-unlimit?orgId=1\u0026from=now-1m\u0026to=now\u0026var-ip=${ip}\u0026refresh=5s\" target=\"_blank\" style=\"font-size:32px;\"\u003e\nLog View\n\u003c/a\u003e\n\u003c/div\u003e\n\u003cbr\u003e\n\u003cdiv style=\"margin-bottom: 5px;\"\u003e\n\u003ca href=\"http://${ip}:3000/d/13JfCGteJA/heartbeat-data-query?orgId=1\u0026var-bucket=StoreHouseMeasData\u0026var-meas=perf\u0026var-rack_id=1\u0026var-sb_id=All\u0026var-sh_id=All\u0026var-sb_flux\u0026var-sh_flux\u0026var-ip=${ip}\u0026refresh=5s\u0026from=now-1h\u0026to=now\" target=\"_blank\" style=\"font-size:32px;\"\u003e\nMPD Heartbeat View\n\u003c/a\u003e\n\u003c/div\u003e\n\u003cbr\u003e\n\u003cdiv style=\"margin-bottom: 5px;\"\u003e\n\u003ca href=\"http://${ip}:3000/d/mpd-rsp-latency/mpd-response-latency?orgId=1\u0026refresh=5s\" target=\"_blank\" style=\"font-size:32px;\"\u003e\nMPD Latency View\n\u003c/a\u003e\n\u003c/div\u003e",
+                                       "mode":  "markdown"
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB}"
+                                                          },
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "transparent":  true,
+                       "type":  "text"
+                   }
+               ],
+    "schemaVersion":  39,
+    "tags":  [
+
+             ],
+    "templating":  {
+                       "list":  [
+                                    {
+                                        "current":  {
+                                                        "selected":  false,
+                                                        "text":  "192.168.127.100",
+                                                        "value":  "192.168.127.100"
+                                                    },
+                                        "hide":  0,
+                                        "name":  "ip",
+                                        "options":  [
+                                                        {
+                                                            "selected":  true,
+                                                            "text":  "192.168.127.100",
+                                                            "value":  "192.168.127.100"
+                                                        }
+                                                    ],
+                                        "query":  "192.168.127.110",
+                                        "skipUrlSync":  false,
+                                        "type":  "textbox"
+                                    }
+                                ]
+                   },
+    "time":  {
+                 "from":  "now-6h",
+                 "to":  "now"
+             },
+    "timepicker":  {
+
+                   },
+    "timezone":  "browser",
+    "title":  "Main Control Dashboard",
+    "uid":  "d0929mkVhK",
+    "version":  9,
+    "weekStart":  "",
+    "__inputs":  [
+                     {
+                         "name":  "DS_INFLUXDB",
+                         "label":  "InfluxDB",
+                         "description":  "",
+                         "type":  "datasource",
+                         "pluginId":  "influxdb",
+                         "pluginName":  "InfluxDB"
+                     }
+                 ]
+}

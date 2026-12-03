@@ -113,7 +113,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/9wgALQ76D6/ccms-cell-monitor?orgId=1\u0026refresh=1s\u0026from=now-30s\u0026to=now\u0026var-rack_id=${alarm_rack_list}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/Wt22VyPG8i/ccms-cell-monitor?orgId=1\u0026refresh=1s\u0026from=now-30s\u0026to=now\u0026var-rack_id=${alarm_rack_list}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "maxPerRow":  2,
@@ -415,7 +415,7 @@
                    },
     "timezone":  "",
     "title":  "Alarm Rack Query",
-    "uid":  "tLoY2c26j4",
+    "uid":  "9LCjfnHwBF",
     "version":  1,
     "weekStart":  ""
 }

@@ -123,6 +123,96 @@ class init_db:
                 f"create_database failed\n{self.logger.get_slim_error_log()}"
             )
 
+    PARTITION_HISTORY_MONTHS = 24
+    PARTITION_FUTURE_MONTHS = 120
+
+    @classmethod
+    def _monthly_table_sql(cls, table_name, time_column, id_column, scale, table_ddl):
+        """Build SQL for a new monthly partitioned table with a global ID primary key."""
+        function = f"PF_{table_name}_Monthly"
+        scheme = f"PS_{table_name}_Monthly"
+        index = f"CX_{table_name}_Monthly"
+        # All identifiers and table DDL are fixed internal schema definitions.
+        create_table = table_ddl.strip() + f"""
+        CREATE CLUSTERED INDEX [{index}]
+            ON [dbo].[{table_name}] ([{time_column}], [{id_column}])
+            ON [{scheme}] ([{time_column}]);
+        """
+        escaped_ddl = create_table.replace("'", "''")
+        return f"""
+        IF OBJECT_ID(N'dbo.{table_name}', N'U') IS NULL
+        BEGIN
+            DECLARE @OwnTransaction bit = 0;
+            BEGIN TRY
+                IF @@TRANCOUNT = 0
+                BEGIN
+                    BEGIN TRANSACTION;
+                    SET @OwnTransaction = 1;
+                END;
+
+                -- Precreate monthly boundaries including historical backfill.
+                DECLARE @Month date = DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1);
+                DECLARE @Boundary date = DATEADD(MONTH, -{cls.PARTITION_HISTORY_MONTHS}, @Month);
+                DECLARE @EndDate date = DATEADD(MONTH, {cls.PARTITION_FUTURE_MONTHS} + 1, @Month);
+                DECLARE @Values nvarchar(max) = N'';
+                DECLARE @SQL nvarchar(max);
+
+                IF NOT EXISTS (
+                    SELECT 1 FROM sys.partition_functions
+                    WHERE name = N'{function}'
+                )
+                BEGIN
+                    WHILE @Boundary <= @EndDate
+                    BEGIN
+                        SET @Values = @Values +
+                            CASE WHEN @Values = N'' THEN N'' ELSE N',' END +
+                            QUOTENAME(CONVERT(char(8), @Boundary, 112), CHAR(39));
+                        SET @Boundary = DATEADD(MONTH, 1, @Boundary);
+                    END;
+
+                    SET @SQL = N'CREATE PARTITION FUNCTION [{function}]
+                        (datetime2({scale})) AS RANGE RIGHT FOR VALUES (' + @Values + N');';
+                    EXEC sys.sp_executesql @SQL;
+                END;
+
+                -- Validate the type and direction of any existing function.
+                IF NOT EXISTS (
+                    SELECT 1 FROM sys.partition_functions AS F
+                    JOIN sys.partition_parameters AS P ON P.function_id = F.function_id
+                    WHERE F.name = N'{function}'
+                      AND F.boundary_value_on_right = 1
+                      AND P.system_type_id = TYPE_ID(N'datetime2')
+                      AND P.scale = {scale}
+                )
+                    THROW 50001, 'Incompatible partition function: {function}.', 1;
+
+                IF NOT EXISTS (
+                    SELECT 1 FROM sys.partition_schemes WHERE name = N'{scheme}'
+                )
+                    EXEC sys.sp_executesql N'CREATE PARTITION SCHEME [{scheme}]
+                        AS PARTITION [{function}] ALL TO ([PRIMARY]);';
+
+                IF NOT EXISTS (
+                    SELECT 1 FROM sys.partition_schemes AS S
+                    JOIN sys.partition_functions AS F ON F.function_id = S.function_id
+                    WHERE S.name = N'{scheme}' AND F.name = N'{function}'
+                )
+                    THROW 50002, 'Incompatible partition scheme: {scheme}.', 1;
+
+                -- Create the new table and its partitioned clustered index.
+                EXEC sys.sp_executesql N'{escaped_ddl}';
+
+                IF @OwnTransaction = 1
+                    COMMIT TRANSACTION;
+            END TRY
+            BEGIN CATCH
+                IF @OwnTransaction = 1 AND XACT_STATE() <> 0
+                    ROLLBACK TRANSACTION;
+                THROW;
+            END CATCH;
+        END;
+        """
+
     def create_tables(self):
         """
         Create watchdog, task ,server map, rackstatus table
@@ -152,12 +242,12 @@ class init_db:
                     [active] [bit] NULL,
                     [is_delete] [bit] NULL
                 ) ON [PRIMARY]
-                """,
-                """
-                IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Task')
+                """,            
+                self._monthly_table_sql("Task", "datetime", "task_id", 7, """
                 CREATE TABLE [dbo].[Task](
-                    [task_id] [bigint] IDENTITY(1,1) NOT NULL PRIMARY KEY CLUSTERED,
+                    [task_id] [bigint] IDENTITY(1,1) NOT NULL,
                     [datetime] [datetime2](7) NULL,
+                    [sh_id] [int] NULL,
                     [task_name] [varchar](64) NULL,
                     [task_uuid] [varchar](64) NULL,
                     [description] [varchar](256) NULL,
@@ -170,9 +260,10 @@ class init_db:
                     [pallet_info] [varchar](max) NULL,
                     [step_info] [varchar](max) NULL,
                     [task_step] [smallint] NULL,
-                    [task_ack] [bit] NULL
-                ) ON [PRIMARY]
-                """,
+                    [task_ack] [bit] NULL,
+                    CONSTRAINT [PK_Task] PRIMARY KEY NONCLUSTERED ([task_id]) ON [PRIMARY]
+                ) ON [PS_Task_Monthly]([datetime]);
+                """),
                 """
                 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'ServerMap')
                 CREATE TABLE [dbo].[ServerMap](
@@ -212,9 +303,7 @@ class init_db:
                 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
                 ) ON [PRIMARY]
                 """,
-                """
-                IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'MeasSessionIndex' AND schema_id = SCHEMA_ID('dbo'))
-                BEGIN
+                self._monthly_table_sql("MeasSessionIndex", "StartTime", "SessionIndexID", 3, """
                     CREATE TABLE [dbo].[MeasSessionIndex](
                         [SessionIndexID] [bigint] IDENTITY(1,1) NOT NULL,
                         [QRCode] [varchar](32) NOT NULL,
@@ -227,13 +316,13 @@ class init_db:
                         [CreatedAt] [datetime2](3) NOT NULL
                             CONSTRAINT [DF_MeasSessionIndex_CreatedAt] DEFAULT SYSUTCDATETIME(),
                         [PalletID] [varchar](16) NOT NULL,
-                        CONSTRAINT [PK_MeasSessionIndex] PRIMARY KEY CLUSTERED
+                        CONSTRAINT [PK_MeasSessionIndex] PRIMARY KEY NONCLUSTERED
                         (
                             [SessionIndexID] ASC
-                        )
-                    ) ON [PRIMARY]
-                END
-
+                        ) ON [PRIMARY]
+                    ) ON [PS_MeasSessionIndex_Monthly]([StartTime]);
+                """),
+                """
                 IF NOT EXISTS (
                     SELECT * FROM sys.indexes
                     WHERE name = 'IX_MeasSessionIndex_QRCode'
@@ -331,14 +420,16 @@ class init_db:
                         ALTER TABLE [dbo].[AlarmMonitor]
                             ADD [alarm_uuid_new] [varchar](16) NULL;
 
-                        UPDATE [dbo].[AlarmMonitor]
-                        SET [alarm_uuid_new] =
-                            CONVERT(char(8), COALESCE([alarm_datetime], GETDATE()), 112)
-                            + RIGHT(
-                                '00000000' +
-                                CONVERT(varchar(20), ABS(CONVERT(bigint, CHECKSUM(NEWID())))),
-                                8
-                            );
+                        EXEC sys.sp_executesql N'
+                            UPDATE [dbo].[AlarmMonitor]
+                            SET [alarm_uuid_new] =
+                                CONVERT(char(8), COALESCE([alarm_datetime], GETDATE()), 112)
+                                + RIGHT(
+                                    ''00000000'' +
+                                    CONVERT(varchar(20), ABS(CONVERT(bigint, CHECKSUM(NEWID())))),
+                                    8
+                                );
+                        ';
 
                         DECLARE @alarm_uuid_default sysname;
                         DECLARE @drop_constraint_sql nvarchar(512);
@@ -533,17 +624,40 @@ class init_db:
 
 
 if __name__ == "__main__":
-    # Initialization
-    init_db_obj = init_db()
     
-    init_db_obj.create_database()
-    
-    # Delete table
-    init_db_obj.delete_tables()
-    # Create table
-    init_db_obj.create_tables()
+    # Initialization settings.
+    REBUILD_TABLES = True
+    IMPORT_CSV_DATA = True
 
-    # Insert watchdog data
-    init_db_obj.insert_csv_to_table(csv_path="core\\db\\watchdog.csv", table_name="Watchdog")
-    # Insert server map data
-    init_db_obj.insert_csv_to_table(csv_path="core\\db\\servermap.csv", table_name="CCSMap")
+    try:
+        # Initialize database connections.
+        init_db_obj = init_db()
+
+        # Create databases if they do not exist.
+        init_db_obj.create_database()
+
+        # Rebuild existing tables when enabled.
+        if REBUILD_TABLES:
+            init_db_obj.delete_tables()
+
+        # Create tables and partition configurations.
+        init_db_obj.create_tables()
+
+        # Import initial configuration data.
+        if IMPORT_CSV_DATA:
+            init_db_obj.insert_csv_to_table(
+                csv_path="core\\db\\watchdog.csv",
+                table_name="Watchdog"
+            )
+
+            init_db_obj.insert_csv_to_table(
+                csv_path="core\\db\\servermap.csv",
+                table_name="CCSMap"
+            )
+
+    except Exception:
+        init_db_obj.logging.error(
+            f"Database initialization failed\n"
+            f"{init_db_obj.logger.get_slim_error_log()}"
+        )
+        raise

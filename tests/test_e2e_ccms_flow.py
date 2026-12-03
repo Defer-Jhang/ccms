@@ -1373,6 +1373,7 @@ class CCMSFixtureE2ETest(unittest.TestCase):
 
     TEST_DESCRIPTIONS = {
         'test_e2e_ccms_flow_ack': 'E2E W2002 ACK',
+        'test_e2e_duplicate_w2002_reports_active_serialboard': 'E2E duplicate W2002 active SerialBoard',
         'test_e2e_ccms_flow_data_then_w2004': 'E2E DATA->W2004',
         'test_e2e_ccms_flow_alarm': 'E2E ALARM->W1001',
         'test_e2e_ccms_flow_ng_w2005_w2004': 'E2E NG->W2005->W2004',
@@ -1522,6 +1523,43 @@ class CCMSFixtureE2ETest(unittest.TestCase):
             'ESP_receive:C00001:Config',
             'CCMS_send:StoreHouseStatusReply',
             'XMLServer_receive:StoreHouseStatusReply',
+        )
+
+    def test_e2e_duplicate_w2002_reports_active_serialboard(self):
+        """Report active SerialBoardIDs when a duplicate W2002 is received."""
+        self.runtime.send_w2002()
+        self.runtime.wait_until(
+            lambda: len(self.runtime.mssql.task_rows) == 2,
+            description='initial W2002 task creation',
+        )
+
+        self.runtime.send_w2002()
+        root = self.runtime.wait_for_response('StoreHouseStatusReply')
+
+        self.assertEqual(root.findtext('./RETURN/RETURNCODE'), '1')
+        return_message = root.findtext('./RETURN/RETURNMESSAGE') or ''
+        self.assertIn(
+            'SerialBoardID is already active [C00001]',
+            return_message,
+        )
+        self.assertIn(
+            'SerialBoardID is already active [C00002]',
+            return_message,
+        )
+        problem_logs = [
+            record
+            for record in self.runtime.influx.records
+            if record[0] == 'log'
+            and record[1] == 'ERROR'
+            and '[Recv] W2002Rsp | NG' in record[2]
+        ]
+        self.assertTrue(
+            any(record[3] == 'C00001' for record in problem_logs),
+            'W2002 problem log is not tagged with C00001',
+        )
+        self.assertTrue(
+            any(record[3] == 'C00002' for record in problem_logs),
+            'W2002 problem log is not tagged with C00002',
         )
 
     def test_e2e_ccms_flow_data_then_w2004(self):

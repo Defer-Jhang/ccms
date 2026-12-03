@@ -88,6 +88,10 @@ class FC_api:
             self.alarm_sender = False
             self.heartbeat_last = time.time()
             self.heartbeat_current = time.time()
+            # Keep the original socket-loss timestamp across the reconnect
+            # loop.  Resetting it when init_algorithm starts makes
+            # mpd_end_time include an unrelated retry delay.
+            self.connection_lost_at = None
             self.mpd_heartbeat_timeout = self.config_data["meas"][0]["variable"]["mpd_heartbeat_timeout"]
             self.mpd_end_time = self.config_data["meas"][0]["variable"].get("mpd_end_time", 5)
             self.standby_heartbeat_timeout = self.config_data["meas"][0]["variable"]["standby_heartbeat_timeout"]
@@ -100,6 +104,9 @@ class FC_api:
             }
             self.last_meas_write_time = time.time()
             self.meas_write_interval = 5.0
+            self.current_step = None
+            self.last_task_step_snapshot_at = 0.0
+            self.task_step_snapshot_interval = 5.0
             self.active_request_context = None
         except Exception:
             self.logging.error(f"Flow control initialization failed\n{self.logger.get_slim_error_log()}")
@@ -121,6 +128,76 @@ class FC_api:
             return default if value is None else value
         except Exception:
             return default
+
+    def _write_task_step_snapshot_if_due(self):
+        """Write this process's in-memory step at most once every five seconds."""
+        if self.current_step is None:
+            return
+
+        now = time.monotonic()
+        if now - self.last_task_step_snapshot_at < self.task_step_snapshot_interval:
+            return
+
+        # Advance the timer before writing so a failed InfluxDB request does not
+        # turn the main FlowControl loop into a rapid retry loop.
+        self.last_task_step_snapshot_at = now
+        self.influxdb_obj.write_task_step_influxdb(
+            self.current_step,
+            self.sbid,
+            self.shid,
+        )
+
+    @staticmethod
+    def _pop_task_info_fields(task_info, fields_to_pop):
+        if task_info is not None:
+            task_data = task_info.get_data()
+            for field in fields_to_pop:
+                task_data.pop(field, None)
+            storehouse_values = task_data.get("StoreHouseID")
+            if isinstance(storehouse_values, dict):
+                for index, value in storehouse_values.items():
+                    if value in (None, ""):
+                        continue
+                    value = str(value).strip()
+                    if value[:1].upper() == "R":
+                        storehouse_values[index] = f"R{value[1:]}"
+                    else:
+                        storehouse_values[index] = f"R{value}"
+        return task_info
+
+    @staticmethod
+    def _get_reply_message_name(message_name):
+        if isinstance(message_name, str) and message_name.endswith("Request"):
+            return f"{message_name[:-len('Request')]}Reply"
+        return message_name
+
+    def _get_waiting_heartbeat_timeout(self):
+        """Return the timeout used while waiting for an MPD reconnect."""
+        heartbeat_timeout = self.standby_heartbeat_timeout
+        if not self.is_first_round:
+            heartbeat_timeout = self.mpd_heartbeat_timeout
+            try:
+                task_info = self.meas_map_obj.get_task_info()
+                current_step = self._get_task_info_value(task_info, "Step")
+                stop_step = self._get_task_info_value(task_info, "StopStep")
+                if current_step not in (None, "") and stop_step not in (None, ""):
+                    if int(current_step) == int(stop_step):
+                        heartbeat_timeout = getattr(self, "mpd_end_time", 5)
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                # Keep the normal heartbeat timeout when task state is not
+                # available or cannot be parsed during reconnect handling.
+                pass
+
+        try:
+            return max(float(heartbeat_timeout), 0.0)
+        except (TypeError, ValueError):
+            return 5.0 if not self.is_first_round else 7200.0
+
+    def _mark_connection_lost(self):
+        """Start reconnect timeout at the actual socket-loss event."""
+        if getattr(self, "connection_lost_at", None) is None:
+            self.connection_lost_at = time.time()
+        self.heartbeat_last = self.connection_lost_at
 
     @staticmethod
     def _build_alarm_return_message(meas_out_pd):
@@ -352,10 +429,6 @@ class FC_api:
             self.influxdb_obj.write_log_influxdb("ERROR", message, self.sbid)
         except Exception:
             pass
-        try:
-            self.logging.error(message)
-        except Exception:
-            pass
 
     def _write_meas_session_index(self, device_info):
         """Write the accepted W2002 pallet mapping and its session start time."""
@@ -436,11 +509,11 @@ class FC_api:
         return bool(str(value).strip())
 
     def _recover_task_state(self, result_df):
-        """Replay persisted requests after a recoverable ESP reconnect.
+        """Replay persisted requests after a recoverable MPD reconnect.
 
         A Task row is not, by itself, a parsing failure.  Invalid XML or
         protection parameters are handled by ``_close_failed_task`` when the
-        request is consumed.  If the ESP disconnects afterwards, the active
+        request is consumed.  If the MPD disconnects afterwards, the active
         Task row is the checkpoint used to replay the last W2002/W2003 request.
         """
         if result_df is None or result_df.empty:
@@ -523,7 +596,10 @@ class FC_api:
 
             message_name = context.get("message_name", "")
             if message_name:
-                response_data.set("MessageName", message_name)
+                response_data.set(
+                    "MessageName",
+                    self._get_reply_message_name(message_name),
+                )
             if not self._get_task_info_value(response_data, "SerialBoardID"):
                 response_data.set("SerialBoardID", self.sbid)
             if not self._get_task_info_value(response_data, "StoreHouseID"):
@@ -540,6 +616,10 @@ class FC_api:
             )[:512]
             response_data.set("ReturnCode", "1")
             response_data.set("ReturnMessage", return_message)
+            self._pop_task_info_fields(
+                response_data,
+                [],
+            )
             payload = json.dumps(
                 response_data.get_data(),
                 ensure_ascii=False,
@@ -646,25 +726,42 @@ class FC_api:
                     self.alg_executor.set_configuration(self.meas_map_obj, "Config")
                     # Update the task information
                     self.meas_map_obj.update_task_info(xml_string)
+                    try:
+                        self.current_step = int(
+                            self._get_task_info_value(
+                                self.meas_map_obj.get_task_info(),
+                                "Step",
+                                0,
+                            )
+                        )
+                    except (TypeError, ValueError, OverflowError):
+                        self.current_step = 0
                     self._write_meas_session_index(device_info)
                     # Save the request context before the cache is changed by next request.
-                    response_data = self.meas_map_obj.get_task_info()
+                    response_data = self._pop_task_info_fields(
+                        self.meas_map_obj.get_task_info(),
+                        [],
+                    )
                     request_context["response_data"] = response_data
                     request_context["task_info_updated"] = True
                     request_context["skip_reply"] = self.skip_w2002_reply
                     self.pending_ack_queue.append(request_context)
                     self.active_request_context = None
-                    self.influxdb_obj.write_log_influxdb("DEBUG", f"[CCMS2Task] [W2002] [{self.sbid}] [{self.pbid}]", self.sbid)
-                    self.influxdb_obj.write_ccs_logs_influxdb("DEBUG", f"[CCMS2Task] [W2002] [{self.sbid}] [{self.pbid}]", self.sbid)
-                    self.logging.debug(f"[CCMS2Task] [W2002] [{self.sbid}] [{self.pbid}]")
+                    self.influxdb_obj.write_log_influxdb("DEBUG", f"[CCMS2Task] [W2002] [R{self.shid}] [{self.sbid}] [{self.pbid}]", self.sbid)
+                    self.influxdb_obj.write_ccs_logs_influxdb("DEBUG", f"[CCMS2Task] [W2002] [R{self.shid}] [{self.sbid}] [{self.pbid}]", self.sbid)
+                    self.logging.debug(f"[CCMS2Task] [W2002] [R{self.shid}] [{self.sbid}] [{self.pbid}]")
                 elif message_name == "StoreHouseStepCheckRequest":
                     # Update the task information
                     self.meas_map_obj.update_task_info(xml_string)
+                    self.current_step = validated_request["step"]
                     # Set operation mode
                     self.alg_executor.set_configuration(self.meas_map_obj, "Check")
                     step = validated_request["step"]
                     # Save the request context before the cache is changed.
-                    response_data = self.meas_map_obj.get_task_info()
+                    response_data = self._pop_task_info_fields(
+                        self.meas_map_obj.get_task_info(),
+                        [],
+                    )
                     request_context["step"] = step
                     request_context["response_data"] = response_data
                     request_context["task_info_updated"] = True
@@ -674,8 +771,8 @@ class FC_api:
                     )
                     self.pending_ack_queue.append(request_context)
                     self.active_request_context = None
-                    self.influxdb_obj.write_log_influxdb("DEBUG", f"[CCMS2Task] [W2003-{root.find("./BODY/STEP").text}] [{self.sbid}] [{self.pbid}]", self.sbid)
-                    self.logging.debug(f"[CCMS2Task] [W2003-{root.find("./BODY/STEP").text}] [{self.sbid}] [{self.pbid}]")
+                    self.influxdb_obj.write_log_influxdb("DEBUG", f"[CCMS2Task] [W2003-{root.find("./BODY/STEP").text}] [R{self.shid}] [{self.sbid}] [{self.pbid}]", self.sbid)
+                    self.logging.debug(f"[CCMS2Task] [W2003-{root.find("./BODY/STEP").text}] [R{self.shid}] [{self.sbid}] [{self.pbid}]")
                 elif message_name == "Disconnect":
                     self.conn_obj.close()
                     self._complete_request_context(request_context)
@@ -702,25 +799,22 @@ class FC_api:
 
     def esp_heartbeat_check(self):
         self.heartbeat_current = time.time()
-        heartbeat_timeout = self.standby_heartbeat_timeout
-        if not self.is_first_round:
-            heartbeat_timeout = self.mpd_heartbeat_timeout
-            try:
-                task_info = self.meas_map_obj.get_task_info()
-                current_step = self._get_task_info_value(task_info, "Step")
-                stop_step = self._get_task_info_value(task_info, "StopStep")
-                if current_step not in (None, "") and stop_step not in (None, ""):
-                    if int(current_step) == int(stop_step):
-                        heartbeat_timeout = getattr(self, "mpd_end_time", 5)
-            except (AttributeError, TypeError, ValueError, RuntimeError):
-                # Keep the normal heartbeat timeout when task state is not
-                # available or cannot be parsed during reconnect handling.
-                pass
+        heartbeat_timeout = self._get_waiting_heartbeat_timeout()
         if self.heartbeat_current - self.heartbeat_last >= heartbeat_timeout:
             self.influxdb_obj.write_log_influxdb("ERROR", f"CCMS2MPD heartbeat timeout [Waiting for MPD Device Connection] [{self.sbid}] [{self.port}] [{self.heartbeat_current - self.heartbeat_last}]", self.sbid)
             self.influxdb_obj.write_ccs_logs_influxdb("ERROR", f"CCMS2MPD heartbeat timeout [Waiting for MPD Device Connection] [{self.sbid}] [{self.port}] [{self.heartbeat_current - self.heartbeat_last}]", self.sbid)
             self.logging.error(f"CCMS2MPD heartbeat timeout [Waiting for MPD Device Connection] [{self.sbid}] [{self.port}] [{self.heartbeat_current - self.heartbeat_last}]")
             self.mssql_obj.clear_task_table(is_all_clear=False, sb_id=self.sbid)
+            self.running = False
+            for connection_name in ("conn_obj", "server_socket"):
+                connection = getattr(self, connection_name, None)
+                try:
+                    if connection:
+                        connection.close()
+                except OSError:
+                    pass
+            return True
+        return False
 
     def init_algorithm(self, meas_id):
         """
@@ -736,7 +830,20 @@ class FC_api:
             >>> fc_obj.init_algorithm(meas_id)
         """
         try:
-            self.heartbeat_last = time.time()
+            if getattr(self, "connection_lost_at", None) is None:
+                self.heartbeat_last = time.time()
+            else:
+                # Preserve the deadline from the real disconnect rather than
+                # starting a fresh timeout after the main-loop retry delay.
+                self.heartbeat_last = self.connection_lost_at
+
+            old_server_socket = getattr(self, "server_socket", None)
+            if old_server_socket:
+                try:
+                    old_server_socket.close()
+                except OSError:
+                    pass
+
             # Create the socket to receive data from Mesaurement Device
             self.server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             self.server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -746,15 +853,26 @@ class FC_api:
             self.server_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)
             self.server_socket.bind((self.ip, self.port))
             self.server_socket.listen()
-            self.logging.debug(f"FC Task Listening on {self.ip}:{self.port} [{self.sbid}]")
-            self.influxdb_obj.write_log_influxdb("INFO", f"FC Task Listening on {self.ip}:{self.port} [{self.sbid}]", self.sbid)
-            self.influxdb_obj.write_ccs_logs_influxdb("INFO", f"FC Task Listening on {self.ip}:{self.port} [{self.sbid}]", self.sbid)
-            self.server_socket.settimeout(3.0)
-            while True:
+            self.logging.debug(f"FC Task Listening on {self.ip}:{self.port} [R{self.shid}] [{self.sbid}]")
+            self.influxdb_obj.write_log_influxdb("INFO", f"FC Task Listening on {self.ip}:{self.port} [R{self.shid}] [{self.sbid}]", self.sbid)
+            self.influxdb_obj.write_ccs_logs_influxdb("INFO", f"FC Task Listening on {self.ip}:{self.port} [R{self.shid}] [{self.sbid}]", self.sbid)
+            while self.running:
+                self._write_task_step_snapshot_if_due()
+                # Do not use a fixed 3-second polling interval for a 5-second
+                # END timeout.  Waiting exactly for the remaining deadline
+                # removes the extra 1-3 seconds seen after a reset connection.
+                heartbeat_timeout = self._get_waiting_heartbeat_timeout()
+                elapsed = time.time() - self.heartbeat_last
+                remaining = heartbeat_timeout - elapsed
+                if remaining <= 0:
+                    if self.esp_heartbeat_check():
+                        break
+                    remaining = 0.01
+                self.server_socket.settimeout(min(3.0, max(0.01, remaining)))
                 try:
                     self.conn_obj, self.addr = self.server_socket.accept()
-                    self.logging.debug(f"ESP Device Connected ({self.ip}:{self.port}) [{self.sbid}]")
-                    self.influxdb_obj.write_log_influxdb("INFO", f"ESP Device Connected ({self.ip}:{self.port}) [{self.sbid}]", self.sbid)
+                    self.logging.debug(f"MPD Connected ({self.ip}:{self.port}) [R{self.shid}] [{self.sbid}]")
+                    self.influxdb_obj.write_log_influxdb("INFO", f"MPD Connected ({self.ip}:{self.port}) [R{self.shid}] [{self.sbid}]", self.sbid)
                     if not self.is_first_round:
                         query = f"""
                             SELECT pallet_info, step_info, task_step
@@ -770,13 +888,13 @@ class FC_api:
                             except ValueError as error:
                                 # A corrupt persisted checkpoint cannot be
                                 # replayed safely.  This is different from a
-                                # normal ESP disconnect, so close only this
+                                # normal MPD disconnect, so close only this
                                 # invalid recovery state.
                                 self._close_failed_task(error)
                                 return
 
                     self.is_first_round=False
-                    self.influxdb_obj.write_log_influxdb("INFO", f"Connection ESP Device Ready [{self.sbid}]", self.sbid)
+                    self.influxdb_obj.write_log_influxdb("INFO", f"Connection MPD Ready [{self.sbid}]", self.sbid)
                     if self.alg_executor is None:
                         self.alg_executor = meas.meas_api(
                             self.config_data["meas"][meas_id]["variable"],
@@ -789,11 +907,13 @@ class FC_api:
                                 self, "alarm_mssql_obj", None
                             ),
                         )
+                    self.connection_lost_at = None
                     self.alg_executor.set_heartbeat_timeout()
                     break
                 except TimeoutError:
                     pass
-                self.esp_heartbeat_check()
+                if self.esp_heartbeat_check():
+                    break
         except Exception:
             self.influxdb_obj.write_log_influxdb("ERROR", f"init_algorithm failed [{self.sbid}]\n{self.logger.get_slim_error_log()}", self.sbid)
 
@@ -819,7 +939,6 @@ class FC_api:
             # Process the measurement method
             res_result, self.meas_out_pd = self.alg_executor.run_meas(self.conn_obj)
             if res_result:
-                self.influxdb_obj.write_json_influxdb("INFO", "[RspCCS]\n" + self.influxdb_obj.reformat_json_horizontal(res_result), "request", self.sbid, "RspCCS")
                 pd_id = res_result.get("ProtectBoardID", {}).get("0")
                 if pd_id is not None:  # and pd_id != "":
                     self.meas_map_obj.update_task_info_pbid(pd_id)
@@ -833,7 +952,10 @@ class FC_api:
 
             if res_result:  # and self.alarm_sender == False:
                 # Get current task information
-                response_data = self.meas_map_obj.get_task_info()
+                response_data = self._pop_task_info_fields(
+                    self.meas_map_obj.get_task_info(),
+                    [],
+                )
                 response_data.set("ReturnCode", "0" if not res_result.get("ReturnCode", {}) else res_result.get("ReturnCode", {}).get("0", 0))
                 # response_data["ReturnCode"] = "0" if not res_result.get("ReturnCode", {}) else res_result.get("ReturnCode")
                 response_data.set(
@@ -867,6 +989,7 @@ class FC_api:
                         "ACK",
                         json.dumps(response_data.get_data()).encode("utf-8"),
                     )
+                    self.influxdb_obj.write_json_influxdb("INFO", "[ToCCS]\n" + self.influxdb_obj.reformat_json_horizontal(response_data), "request", self.sbid, "ToCCS")
                 elif res_result.get("DataType", {}).get("0") == "ACK":
                     if not self.pending_ack_queue:
                         return
@@ -874,6 +997,11 @@ class FC_api:
                     request_context = pending
                     response_data = pending["response_data"]
                     message_name = pending["message_name"]
+                    if message_name:
+                        response_data.set(
+                            "MessageName",
+                            self._get_reply_message_name(message_name),
+                        )
                     response_step = pending["step"]
                     should_skip = pending["skip_reply"]
 
@@ -884,17 +1012,6 @@ class FC_api:
                         res_result.get("PalletID", {}).get("0")
                         or response_data.get("PalletID"),
                     )
-                    # response_data["ReturnCode"] = (
-                    #     "0"
-                    #     if not res_result.get("ReturnCode", {})
-                    #     else res_result.get("ReturnCode")
-                    # )
-
-                    # response_data["PalletID"] = (
-                    #     res_result.get("PalletID", {})
-                    #     if res_result.get("PalletID", {}).get("0")
-                    #     else response_data.get("PalletID")
-                    # )
 
                     if should_skip:
                         self._complete_request_context(pending)
@@ -904,7 +1021,6 @@ class FC_api:
                             f"[Step={response_step}] "
                             f"[{self.sbid}]"
                         )
-
                     else:
                         self.redis_obj.rpush(
                             "ACK",
@@ -914,6 +1030,7 @@ class FC_api:
                             pending,
                             ack_sent=True,
                         )
+                        self.influxdb_obj.write_json_influxdb("INFO", "[ToCCS]\n" + self.influxdb_obj.reformat_json_horizontal(response_data), "request", self.sbid, "ToCCS")
                 elif res_result.get("DataType", {}).get("0") == "DATA":
                     response_data.set("MessageName", "ESPRequest")
                     # response_data["MessageName"]["0"] = "ESPRequest"
@@ -921,8 +1038,12 @@ class FC_api:
                 # Send the response data to the redis queue
                 # self.logging.debug(f"[RspCCS]\n" + self.influxdb_obj.reformat_json_horizontal(response_data))
         except Exception as error:
+            if isinstance(error, ConnectionError):
+                # Preserve the disconnect time before the failure ACK/logging
+                # path can spend time in Redis or logging.
+                self._mark_connection_lost()
             # Keep the persisted Task alive here.  ``run_meas`` can fail
-            # because the ESP socket temporarily disconnected; the next
+            # because the MPD socket temporarily disconnected; the next
             # connection will replay the checkpoint in ``init_algorithm``.
             # The current request still receives an NG ACK when possible, but
             # this path must not call ``_close_failed_task``.
@@ -994,7 +1115,7 @@ if __name__ == "__main__":
     parser.add_argument("-shid", "--storehouse_id", type=int, required=True, help="task id e.g. 1")
     parser.add_argument("-sbid", "--serialboard_id", type=str, required=True, help="task id e.g. 1")
     parser.add_argument("-pbid", "--protectboard_id", type=str, required=True, help="task id e.g. 1")
-    parser.add_argument("-ep", "--eport", type=int, required=True, help="ESP Recv port e.g. 20001")
+    parser.add_argument("-ep", "--eport", type=int, required=True, help="MPD Recv port e.g. 20001")
     parser.add_argument("-sip", "--ser_ip", type=str, required=True, help="Server Recv IP e.g. 15.1.1.10")
     try:
         # Parse input parameters
@@ -1019,14 +1140,26 @@ if __name__ == "__main__":
                     obj_exec.run_algorithm()
                     # Write the measurement data to db
                     obj_exec.write_data(0)
+                    # Each FlowControl process samples its own in-memory step.
+                    obj_exec._write_task_step_snapshot_if_due()
 
                     # Update the pallet status
                     if datetime.now() - last_pallet_update_time >= timedelta(seconds=3):
                         obj_exec.update_pallet_status()
                         last_pallet_update_time = datetime.now()
-            except Exception:
+            except Exception as error:
                 logging.error(f"Main function failed\n{logger.get_slim_error_log()}")
-                if obj_exec.running:
+                if isinstance(error, meas.HeartbeatTimeoutError):
+                    # The timeout path already cleared the Task row and closed
+                    # the MPD socket.  Stop this process immediately so the
+                    # Task cannot remain alive waiting for a reconnect.
+                    obj_exec.running = False
+                elif isinstance(error, ConnectionError):
+                    # Re-enter accept immediately.  init_algorithm carries the
+                    # original disconnect timestamp and applies the remaining
+                    # END deadline; a fixed sleep here would add 5 seconds.
+                    obj_exec._mark_connection_lost()
+                elif obj_exec.running:
                     time.sleep(5)
 
         obj_exec.close_db_conn()

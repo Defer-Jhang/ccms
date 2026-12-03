@@ -43,6 +43,11 @@ class influxdb_api:
         self.ccs_logs = "ccs_logs"
         self.logger = logging_api(filename=os.path.join("logs", f"{os.path.splitext(os.path.basename(sys.argv[0]))[0]}"), backup_count=7)
         self.logging = self.logger.get_logger()  # Create influxdb and mssql object
+        # Keep connection handles explicit so shutdown is safe even when
+        # create_connect() failed part-way through initialization.
+        self.influx_client = None
+        self.write_api = None
+        self.query_api = None
 
     def health_check(self):
         """
@@ -106,12 +111,46 @@ class influxdb_api:
             >>> influxdb_obj = influxdb_api("StoreHouseMeasData")
             >>> influxdb_obj.close_connect()
         """
-        # Close connection
+        # Close child APIs before the InfluxDB client.  WriteApi keeps a
+        # reference to the underlying ApiClient; leaving it alive allows its
+        # __del__ to run after Python has started tearing down module globals,
+        # which produces ``NoneType is not callable`` in influxdb-client.
+        close_errors = []
+        write_api = self.write_api
+        query_api = self.query_api
+        influx_client = self.influx_client
+
         try:
-            self.influx_client.close()
-        except Exception:
-            self.logging.error(f"close_connect failed\n{self.logger.get_slim_error_log()}")
-            self.write_log_influxdb("ERROR", f"close_connect failed\n{self.logger.get_slim_error_log()}", "system")
+            if write_api is not None:
+                close_method = getattr(write_api, "close", None)
+                if callable(close_method):
+                    close_method()
+        except Exception as error:
+            close_errors.append(f"write_api.close failed: {error}")
+        finally:
+            self.write_api = None
+            write_api = None
+
+        # QueryApi does not expose a close method, but it can retain the
+        # client object.  Release it before closing the parent client.
+        self.query_api = None
+        query_api = None
+
+        try:
+            if influx_client is not None:
+                influx_client.close()
+        except Exception as error:
+            close_errors.append(f"influx_client.close failed: {error}")
+        finally:
+            self.influx_client = None
+            influx_client = None
+
+        if close_errors:
+            # Do not call write_log_influxdb here: the write API has already
+            # been disposed and using it would create another shutdown error.
+            self.logging.error(
+                "close_connect failed\n" + "\n".join(close_errors)
+            )
 
     def delete_bucket(self, bucket_name):
         """
@@ -266,6 +305,9 @@ class influxdb_api:
             self.write_log_influxdb("ERROR", f"write_pd_influxdb failed\n{self.logger.get_slim_error_log()}", "system")
 
     def reformat_json_horizontal(self, data, exclude_keys=None):
+        if hasattr(data, "get_data"):
+            data = data.get_data()
+
         result_lines = []
         if exclude_keys is None:
             exclude_keys = {}
@@ -274,7 +316,13 @@ class influxdb_api:
                 continue
             if isinstance(val, dict) and all(k.isdigit() for k in val.keys()):
                 step_keys = sorted(val.keys(), key=int)
-                values = [str(val.get(k, "")) for k in step_keys]
+                values = [
+                    "" if val.get(k) is None else str(val.get(k))
+                    for k in step_keys
+                ]
+                values = [value for value in values if value.strip()]
+                if not values:
+                    continue
                 if len(values) == 1:
                     result_lines.append(f"{key:<22}: {values[0]}")
                 else:
@@ -294,7 +342,15 @@ class influxdb_api:
                 lines.append(f"{col:<18}: {values}")
         return "\n".join(lines)
 
-    def write_perf_influxdb(self, item, data, sbid="A0001", shid="1"):
+    def write_perf_influxdb(
+        self,
+        item,
+        data,
+        sbid="A0001",
+        shid="1",
+        extra_tags=None,
+        timestamp=None,
+    ):
         """
         Write performance data to influxdb
 
@@ -302,6 +358,8 @@ class influxdb_api:
             item: test item (e.g. HeartbeatRspTime)
             data: performance data
             sbid: Serial board ID
+            extra_tags: Optional low-cardinality tags for the performance point.
+            timestamp: Optional event timestamp as epoch seconds or datetime.
 
         Returns:
             None
@@ -313,11 +371,59 @@ class influxdb_api:
         """
         try:
             self.create_bucket(self.bucket)
-            point = Point(self.perf).tag("item", item).tag("serialboard_id", sbid).tag("storehouse_id", shid).field("data", data).time(datetime.utcnow(), WritePrecision.NS)
+            point = (
+                Point(self.perf)
+                .tag("item", str(item))
+                .tag("storehouse_id", str(shid))
+            )
+            if sbid not in (None, ""):
+                point = point.tag("serialboard_id", str(sbid))
+            for tag_name, tag_value in (extra_tags or {}).items():
+                if tag_value not in (None, ""):
+                    point = point.tag(str(tag_name), str(tag_value))
+
+            event_time = datetime.utcnow()
+            if timestamp is not None:
+                event_time = (
+                    timestamp
+                    if isinstance(timestamp, datetime)
+                    else datetime.utcfromtimestamp(float(timestamp))
+                )
+            point = point.field("data", float(data)).time(
+                event_time,
+                WritePrecision.NS,
+            )
             self.write_api.write(self.bucket, record=point)
         except Exception:
             self.logging.error(f"write_perf_influxdb failed\n{self.logger.get_slim_error_log()}")
             self.write_log_influxdb("ERROR", f"write_perf_influxdb failed\n{self.logger.get_slim_error_log()}", "system")
+
+    def write_task_step_influxdb(self, step, sbid, shid, timestamp=None):
+        """Write one FlowControl task's current step to the task_step measurement."""
+        try:
+            serialboard_id = str(sbid).strip()
+            if not serialboard_id:
+                return
+
+            point = (
+                Point("task_step")
+                .tag("serialboard_id", serialboard_id)
+                .tag("storehouse_id", str(shid))
+                .field("step", int(step))
+                .time(timestamp or datetime.utcnow(), WritePrecision.NS)
+            )
+            # create_connect() ensures the bucket exists. Avoid a bucket API
+            # lookup for every periodic step sample.
+            self.write_api.write(self.bucket, record=point)
+        except Exception:
+            self.logging.error(
+                f"write_task_step_influxdb failed\n{self.logger.get_slim_error_log()}"
+            )
+            self.write_log_influxdb(
+                "ERROR",
+                f"write_task_step_influxdb failed\n{self.logger.get_slim_error_log()}",
+                "system",
+            )
 
     def write_log_influxdb(self, level, message, sbid="A0001"):
         """

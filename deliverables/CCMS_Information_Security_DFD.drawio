@@ -1,0 +1,168 @@
+<mxfile host="app.diagrams.net" modified="2026-11-19T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="ccms-security-dfd-v03" name="CCMS Security DFD">
+    <mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="boundary-c03" value="C03&#xa;CCMS OT Command and Monitoring Trust Boundary" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;strokeWidth=2;strokeColor=#d9534f;fillColor=none;verticalAlign=top;align=left;spacingTop=8;spacingLeft=10;fontStyle=1;fontColor=#d9534f;" vertex="1" parent="1">
+          <mxGeometry x="80" y="210" width="1320" height="850" as="geometry" />
+        </mxCell>
+
+        <mxCell id="component-c01" value="C01&#xa;CCS / Upper System&#xa;Command Source" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f4cccc;strokeColor=#cc0000;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="610" y="50" width="250" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="component-c02" value="C02&#xa;Grafana&#xa;Read-only monitoring client" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f4cccc;strokeColor=#cc0000;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="50" width="250" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="component-c04" value="C04&#xa;MPD&#xa;Battery measurement hardware" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f4cccc;strokeColor=#cc0000;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="610" y="1090" width="250" height="85" as="geometry" />
+        </mxCell>
+
+        <mxCell id="user-u01" value="U01&#xa;System Administrator" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f6b26b;strokeColor=#b45f06;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="95" y="50" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="user-u02" value="U02&#xa;Operator / Monitor" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f6b26b;strokeColor=#b45f06;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="50" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="user-u03" value="U03&#xa;Maintenance Engineer" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f6b26b;strokeColor=#b45f06;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="95" y="125" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="user-u04" value="U04&#xa;Security Auditor" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f6b26b;strokeColor=#b45f06;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="125" width="180" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="asset-a01" value="A01&#xa;Request Handler" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="650" y="255" width="170" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a02" value="A02&#xa;Main Process&#xa;CCS Command Execution" style="ellipse;whiteSpace=wrap;html=1;double=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="635" y="425" width="200" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a03" value="A03&#xa;Time Sync Service" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="980" y="310" width="180" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a04" value="A04&#xa;Alive Service" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="980" y="435" width="180" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a05" value="A05&#xa;Alarm Report" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="960" y="590" width="180" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a06" value="A06&#xa;Config Service" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="740" y="590" width="180" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a07" value="A07&#xa;Switch Service&#xa;Execute Recipe Step" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="520" y="590" width="180" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a08" value="A08&#xa;Query Rack State Service" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="260" y="410" width="200" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a09" value="A09&#xa;Terminate Rack Service&#xa;Execute Terminate" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="260" y="540" width="200" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a10" value="A10&#xa;Log Service" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="260" y="670" width="200" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a11" value="A11&#xa;Data Transmission" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="635" y="820" width="200" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a12" value="A12&#xa;Heartbeat Service" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="980" y="720" width="180" height="75" as="geometry" />
+        </mxCell>
+
+        <mxCell id="asset-a92" value="A92&#xa;RAM / Runtime State" style="shape=cylinder;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="125" y="350" width="170" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a90" value="A90&#xa;MSSQL&#xa;Rack / Task / Alarm state" style="shape=cylinder;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="410" y="920" width="230" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="asset-a91" value="A91&#xa;InfluxDB&#xa;Measurements / Logs / Heartbeat" style="shape=cylinder;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="900" y="920" width="260" height="85" as="geometry" />
+        </mxCell>
+
+        <mxCell id="note-shared-db" value="CCS&#xa;Command validity = TransactionID consistency.&#xa;CCMS-MPD = request/response plus periodic data upload.&#xa;A90 / A91 are canonical shared data-store assets; Grafana is read-only." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;align=left;spacingLeft=8;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="1110" y="205" width="270" height="75" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-df1-1" value="DF1-1&#xa;Network / XML&#xa;Req / Resp + TransactionID" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="component-c01" target="asset-a01">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df1-2" value="DF1-2&#xa;Memory / XML&#xa;Request / Response" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a01" target="asset-a02">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df3-1" value="DF3-1&#xa;Func. Call&#xa;Time Sync" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a03">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df3-2" value="DF3-2&#xa;Storage Access&#xa;Datetime" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a03" target="asset-a92">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df4-1" value="DF4-1&#xa;Func. Call&#xa;CCMS Alive Heartbeat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a04">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df5-1" value="DF5-1&#xa;Func. Call&#xa;Alarm Report" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df6-1" value="DF6-1&#xa;Func. Call&#xa;Setup Config" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a06">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df7-1" value="DF7-1&#xa;Func. Call&#xa;Execute Recipe / Step" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a07">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df8-1" value="DF8-1&#xa;Func. Call&#xa;Query Rack State" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a08">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df8-2" value="DF8-2&#xa;Storage Access&#xa;Rack State Data" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;startArrow=block;endArrow=block;html=1;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a08" target="asset-a92">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df9-1" value="DF9-1&#xa;Func. Call&#xa;Execute Terminate Rack" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a09">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df9-2" value="DF9-2&#xa;Storage Access&#xa;Rack / Task State" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a09" target="asset-a90">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df10-1" value="DF10-1&#xa;Func. Call&#xa;Logging" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df10-2" value="DF10-2&#xa;Storage Access&#xa;Log / Performance Data" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a10" target="asset-a91">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df11-1" value="DF11-1&#xa;Func. Call&#xa;Request / Response" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df11-2" value="DF11-2&#xa;Storage Access&#xa;Write Data" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a11" target="asset-a90">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df11-3" value="DF11-3&#xa;Storage Access&#xa;Write Data" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a11" target="asset-a91">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df11-4" value="DF11-4&#xa;Network / JSON&#xa;Req / Resp + Periodic Data" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a11" target="component-c04">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df12-1" value="DF12-1&#xa;Func. Call&#xa;CCMS Heartbeat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="asset-a02" target="asset-a12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df13-1" value="DF13-1&#xa;Grafana / InfluxDB&#xa;Read-only Query / Result" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="component-c02" target="asset-a91">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df13-2" value="DF13-2&#xa;Grafana / MSSQL&#xa;Read-only Query / Result" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=block;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="component-c02" target="asset-a90">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df14-1" value="DF14-1&#xa;HTTPS&#xa;Login / Dashboard View" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="user-u02" target="component-c02">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df14-2" value="DF14-2&#xa;Controlled Maintenance&#xa;Config / Evidence" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="user-u03" target="asset-a06">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df14-3" value="DF14-3&#xa;Audit Review&#xa;Read-only Evidence" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="user-u04" target="component-c02">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-df14-4" value="DF14-4&#xa;Host Administration&#xa;Backup / Credential Rotation" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;strokeWidth=1.5;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;" edge="1" parent="1" source="user-u01" target="asset-a02">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="legend" value="Legend&#xa;C = Component / external system / trust boundary&#xa;A = CCMS process, data store, or runtime asset&#xa;U = User / role&#xa;DF = Data flow&#xa;Blue = CCMS service   Yellow = data store   Red = external component   Orange = user&#xa;A90/A91 are shown once as canonical assets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;align=left;spacingLeft=8;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="1110" y="1015" width="270" height="130" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

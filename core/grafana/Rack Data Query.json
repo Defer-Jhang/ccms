@@ -1,4 +1,22 @@
 ﻿{
+    "__inputs":  [
+                     {
+                         "name":  "DS_INFLUXDB",
+                         "label":  "InfluxDB",
+                         "description":  "",
+                         "type":  "datasource",
+                         "pluginId":  "influxdb",
+                         "pluginName":  "InfluxDB"
+                     },
+                     {
+                         "name":  "DS_MSSQL",
+                         "label":  "MSSQL",
+                         "description":  "",
+                         "type":  "datasource",
+                         "pluginId":  "mssql",
+                         "pluginName":  "Microsoft SQL Server"
+                     }
+                 ],
     "annotations":  {
                         "list":  [
                                      {
@@ -105,7 +123,7 @@
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
                                            "hide":  false,
-                                           "query":  "qrcodeData =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"${meas}\" and\r\n            r[\"_field\"] == \"qrcode\"\r\n        )\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            r with\r\n            slot_key:\r\n                string(v: r.storehouse_id) + \"|\" +\r\n                string(v: r.pallet_position) + \"|\" +\r\n                string(v: r.position_id)\r\n        }))\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r.slot_key =~ /^${slot_filter:regex}$/\r\n        )\r\n\r\n        // Get latest QRCode for each slot\r\n        |\u003e group(columns: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ])\r\n        |\u003e sort(\r\n            columns: [\"_time\"],\r\n            desc: true\r\n        )\r\n        |\u003e limit(n: 1)\r\n\r\n        // Preserve QRCode timestamp for final deduplication\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            qr_time: r._time,\r\n            qrcode: string(v: r._value),\r\n            storehouse_id: r.storehouse_id,\r\n            pallet_position: r.pallet_position,\r\n            position_id: r.position_id\r\n        }))\r\n        |\u003e group()\r\n\r\n\r\nerrorData =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"${meas}\" and\r\n            r[\"_field\"] == \"error_value\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"return_code\"] =~ /^${return_code:regex}$/\r\n        )\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            r with\r\n            slot_key:\r\n                string(v: r.storehouse_id) + \"|\" +\r\n                string(v: r.pallet_position) + \"|\" +\r\n                string(v: r.position_id)\r\n        }))\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r.slot_key =~ /^${slot_filter:regex}$/\r\n        )\r\n\r\n        // Get latest error value for each slot\r\n        |\u003e group(columns: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ])\r\n        |\u003e sort(\r\n            columns: [\"_time\"],\r\n            desc: true\r\n        )\r\n        |\u003e limit(n: 1)\r\n\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            error_value: r._value,\r\n            storehouse_id: r.storehouse_id,\r\n            pallet_position: r.pallet_position,\r\n            position_id: r.position_id\r\n        }))\r\n        |\u003e group()\r\n\r\n\r\ncodeData =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"${meas}\" and\r\n            r[\"_field\"] == \"error_code\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"return_code\"] =~ /^${return_code:regex}$/\r\n        )\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            r with\r\n            slot_key:\r\n                string(v: r.storehouse_id) + \"|\" +\r\n                string(v: r.pallet_position) + \"|\" +\r\n                string(v: r.position_id)\r\n        }))\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r.slot_key =~ /^${slot_filter:regex}$/\r\n        )\r\n\r\n        // Get latest error code for each slot\r\n        |\u003e group(columns: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ])\r\n        |\u003e sort(\r\n            columns: [\"_time\"],\r\n            desc: true\r\n        )\r\n        |\u003e limit(n: 1)\r\n\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            error_code: string(v: r._value),\r\n            storehouse_id: r.storehouse_id,\r\n            pallet_position: r.pallet_position,\r\n            position_id: r.position_id\r\n        }))\r\n        |\u003e group()\r\n\r\n\r\n// Join error value and error code\r\nerrorWithCode =\r\n    join(\r\n        tables: {\r\n            err: errorData,\r\n            code: codeData\r\n        },\r\n        on: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ],\r\n        method: \"inner\"\r\n    )\r\n\r\n\r\n// Join QRCode\r\nresult =\r\n    join(\r\n        tables: {\r\n            data: errorWithCode,\r\n            qr: qrcodeData\r\n        },\r\n        on: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ],\r\n        method: \"inner\"\r\n    )\r\n\r\n        // Format error value according to error code\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            _time: r.qr_time,\r\n            qrcode: r.qrcode,\r\n\r\n            _value:\r\n                if\r\n                    r.error_code == \"OV\" or\r\n                    r.error_code == \"UV\" or\r\n                    r.error_code == \"OVS\" or\r\n                    r.error_code == \"OWVS\" or\r\n                    r.error_code == \"OWVP\"\r\n                then\r\n                    string(v: r.error_value) + \" mV\"\r\n\r\n                else if\r\n                    r.error_code == \"OT\" or\r\n                    r.error_code == \"OTS\" or\r\n                    r.error_code == \"OTW\" or\r\n                    r.error_code == \"OTF\"\r\n                then\r\n                    string(v: float(v: r.error_value) / 10.0) + \" Â°C\"\r\n\r\n                else if\r\n                    r.error_code == \"OC\" or\r\n                    r.error_code == \"UC\"\r\n                then\r\n                    string(v: r.error_value) + \" mA\"\r\n\r\n                else if\r\n                    r.error_code == \"CTO\"\r\n                then\r\n                    string(v: float(v: r.error_value) / 60000.0) + \" Mins\"\r\n\r\n                else\r\n                    string(v: r.error_value)\r\n        }))\r\n\r\n\r\n// Each QRCode keeps only its latest record\r\nresult\r\n    |\u003e group(columns: [\"qrcode\"])\r\n\r\n    |\u003e sort(\r\n        columns: [\"_time\"],\r\n        desc: true\r\n    )\r\n\r\n    |\u003e limit(n: 1)\r\n\r\n    // Final Grafana output\r\n    |\u003e map(fn: (r) =\u003e ({\r\n        qrcode: r.qrcode,\r\n        _value: r._value\r\n    }))",
+                                           "query":  "qrcodeData =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"${meas}\" and\r\n            r[\"_field\"] == \"qrcode\"\r\n        )\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            r with\r\n            slot_key:\r\n                string(v: r.storehouse_id) + \"|\" +\r\n                string(v: r.pallet_position) + \"|\" +\r\n                string(v: r.position_id)\r\n        }))\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r.slot_key =~ /^${slot_filter:regex}$/\r\n        )\r\n\r\n        // Get latest QRCode for each slot\r\n        |\u003e group(columns: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ])\r\n        |\u003e sort(\r\n            columns: [\"_time\"],\r\n            desc: true\r\n        )\r\n        |\u003e limit(n: 1)\r\n\r\n        // Preserve QRCode timestamp for final deduplication\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            qr_time: r._time,\r\n            qrcode: string(v: r._value),\r\n            storehouse_id: r.storehouse_id,\r\n            pallet_position: r.pallet_position,\r\n            position_id: r.position_id\r\n        }))\r\n        |\u003e group()\r\n\r\n\r\nerrorData =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"${meas}\" and\r\n            r[\"_field\"] == \"error_value\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"return_code\"] =~ /^${return_code:regex}$/\r\n        )\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            r with\r\n            slot_key:\r\n                string(v: r.storehouse_id) + \"|\" +\r\n                string(v: r.pallet_position) + \"|\" +\r\n                string(v: r.position_id)\r\n        }))\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r.slot_key =~ /^${slot_filter:regex}$/\r\n        )\r\n\r\n        // Get latest error value for each slot\r\n        |\u003e group(columns: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ])\r\n        |\u003e sort(\r\n            columns: [\"_time\"],\r\n            desc: true\r\n        )\r\n        |\u003e limit(n: 1)\r\n\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            error_value: r._value,\r\n            storehouse_id: r.storehouse_id,\r\n            pallet_position: r.pallet_position,\r\n            position_id: r.position_id\r\n        }))\r\n        |\u003e group()\r\n\r\n\r\ncodeData =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"${meas}\" and\r\n            r[\"_field\"] == \"error_code\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"return_code\"] =~ /^${return_code:regex}$/\r\n        )\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            r with\r\n            slot_key:\r\n                string(v: r.storehouse_id) + \"|\" +\r\n                string(v: r.pallet_position) + \"|\" +\r\n                string(v: r.position_id)\r\n        }))\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r.slot_key =~ /^${slot_filter:regex}$/\r\n        )\r\n\r\n        // Get latest error code for each slot\r\n        |\u003e group(columns: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ])\r\n        |\u003e sort(\r\n            columns: [\"_time\"],\r\n            desc: true\r\n        )\r\n        |\u003e limit(n: 1)\r\n\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            error_code: string(v: r._value),\r\n            storehouse_id: r.storehouse_id,\r\n            pallet_position: r.pallet_position,\r\n            position_id: r.position_id\r\n        }))\r\n        |\u003e group()\r\n\r\n\r\n// Join error value and error code\r\nerrorWithCode =\r\n    join(\r\n        tables: {\r\n            err: errorData,\r\n            code: codeData\r\n        },\r\n        on: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ],\r\n        method: \"inner\"\r\n    )\r\n\r\n\r\n// Join QRCode\r\nresult =\r\n    join(\r\n        tables: {\r\n            data: errorWithCode,\r\n            qr: qrcodeData\r\n        },\r\n        on: [\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\"\r\n        ],\r\n        method: \"inner\"\r\n    )\r\n\r\n        // Format error value according to error code\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            _time: r.qr_time,\r\n            qrcode: r.qrcode,\r\n\r\n            _value:\r\n                if\r\n                    r.error_code == \"OV\" or\r\n                    r.error_code == \"UV\" or\r\n                    r.error_code == \"OVS\" or\r\n                    r.error_code == \"OWVS\" or\r\n                    r.error_code == \"OWVP\"\r\n                then\r\n                    string(v: r.error_value) + \" mV\"\r\n\r\n                else if\r\n                    r.error_code == \"OT\" or\r\n                    r.error_code == \"OTS\" or\r\n                    r.error_code == \"OTW\" or\r\n                    r.error_code == \"OTF\"\r\n                then\r\n                    string(v: float(v: r.error_value) / 10.0) + \" ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ°C\"\r\n\r\n                else if\r\n                    r.error_code == \"OC\" or\r\n                    r.error_code == \"UC\"\r\n                then\r\n                    string(v: r.error_value) + \" mA\"\r\n\r\n                else if\r\n                    r.error_code == \"CTO\"\r\n                then\r\n                    string(v: float(v: r.error_value) / 60000.0) + \" Mins\"\r\n\r\n                else\r\n                    string(v: r.error_value)\r\n        }))\r\n\r\n\r\n// Each QRCode keeps only its latest record\r\nresult\r\n    |\u003e group(columns: [\"qrcode\"])\r\n\r\n    |\u003e sort(\r\n        columns: [\"_time\"],\r\n        desc: true\r\n    )\r\n\r\n    |\u003e limit(n: 1)\r\n\r\n    // Final Grafana output\r\n    |\u003e map(fn: (r) =\u003e ({\r\n        qrcode: r.qrcode,\r\n        _value: r._value\r\n    }))",
                                            "refId":  "B"
                                        }
                                    ],
@@ -835,6 +853,213 @@
                                           "type":  "influxdb",
                                           "uid":  "${DS_INFLUXDB}"
                                       },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "shades"
+                                                                      },
+                                                            "custom":  {
+                                                                           "fillOpacity":  70,
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineWidth":  0,
+                                                                           "spanNulls":  false
+                                                                       },
+                                                            "mappings":  [
+                                                                             {
+                                                                                 "options":  {
+                                                                                                 "0":  {
+                                                                                                           "color":  "#9e9e9e",
+                                                                                                           "index":  0
+                                                                                                       },
+                                                                                                 "1":  {
+                                                                                                           "color":  "#0087dc",
+                                                                                                           "index":  1
+                                                                                                       },
+                                                                                                 "2":  {
+                                                                                                           "color":  "#ffb74d",
+                                                                                                           "index":  2
+                                                                                                       },
+                                                                                                 "3":  {
+                                                                                                           "color":  "#4caf50",
+                                                                                                           "index":  3
+                                                                                                       }
+                                                                                             },
+                                                                                 "type":  "value"
+                                                                             }
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  9
+                                   },
+                       "id":  47,
+                       "options":  {
+                                       "alignValue":  "center",
+                                       "legend":  {
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  true
+                                                  },
+                                       "mergeValues":  true,
+                                       "rowHeight":  0.9,
+                                       "showValue":  "auto",
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB}"
+                                                          },
+                                           "hide":  false,
+                                           "query":  "import \"regexp\"\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"logs\" and\r\n            r[\"_field\"] == \"message\"\r\n        )\r\n\r\n        // Keep all messages containing Step and SerialBoardID\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r._value =~ /SerialBoardID/ and\r\n            r._value =~ /Step/\r\n        )\r\n\r\n        // Extract SerialBoardID and Step\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            r with\r\n\r\n            SerialBoardID: regexp.replaceAllString(\r\n                r: /(?s).*[\u0027\"]SerialBoardID[\u0027\"]\\s*:\\s*\\{\\s*[\u0027\"]0[\u0027\"]\\s*:\\s*[\u0027\"]([^\u0027\"]+)[\u0027\"]\\s*\\}.*/,\r\n                v: r._value,\r\n                t: \"$1\"\r\n            ),\r\n\r\n            StepText: regexp.replaceAllString(\r\n                r: /(?s).*[\u0027\"]Step[\u0027\"]\\s*:\\s*\\{\\s*[\u0027\"]0[\u0027\"]\\s*:\\s*[\u0027\"]?([0-9]+)[\u0027\"]?\\s*\\}.*/,\r\n                v: r._value,\r\n                t: \"$1\"\r\n            )\r\n        }))\r\n\r\n        // Remove invalid parsed records\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r.SerialBoardID != r._value and\r\n            r.StepText != r._value\r\n        )\r\n\r\n        // Filter by Grafana sb_id variable\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r.SerialBoardID =~ /^${sb_id:regex}$/\r\n        )\r\n\r\n        // Build State Timeline data\r\n        |\u003e map(fn: (r) =\u003e ({\r\n            _time: r._time,\r\n            _field: r.SerialBoardID,\r\n            _value: int(v: r.StepText)\r\n        }))\r\n\r\n        |\u003e group(columns: [\"_field\"])\r\n        |\u003e sort(columns: [\"_time\"], desc: false)\r\n\r\ndata",
+                                           "refId":  "B"
+                                       }
+                                   ],
+                       "title":  "Recipe Step",
+                       "type":  "state-timeline"
+                   },
+                   {
+                       "datasource":  {
+                                          "default":  false,
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB}"
+                                      },
+                       "description":  "",
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "fixedColor":  "light-orange",
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "axisSoftMax":  60,
+                                                                           "axisSoftMin":  20,
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  0,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "auto",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "dashed"
+                                                                                               }
+                                                                       },
+                                                            "decimals":  1,
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "light-orange",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  45
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  60
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "unit":  "celsius"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  9
+                                   },
+                       "id":  31,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  true
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "10.4.19+security-01",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB}"
+                                                          },
+                                           "hide":  false,
+                                           "query":  "from(bucket: \"${bucket}\")\r\n|\u003e range(\r\n    start: v.timeRangeStart,\r\n    stop: v.timeRangeStop\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r[\"_measurement\"] == \"${meas}\" and\r\n    (\r\n        r[\"_field\"] == \"qrcode\" or\r\n        r[\"_field\"] == \"temperature\"\r\n    )\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r[\"return_code\"] =~ /^${return_code:regex}$/\r\n)\r\n\r\n|\u003e map(fn: (r) =\u003e ({\r\n    r with\r\n    slot_key:\r\n        string(v: r.storehouse_id) + \"|\" +\r\n        string(v: r.pallet_position) + \"|\" +\r\n        string(v: r.position_id)\r\n}))\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r.slot_key =~ /^${slot_filter:regex}$/\r\n)\r\n\r\n|\u003e pivot(\r\n    rowKey: [\r\n        \"_time\",\r\n        \"storehouse_id\",\r\n        \"pallet_position\",\r\n        \"position_id\",\r\n        \"return_code\"\r\n    ],\r\n    columnKey: [\"_field\"],\r\n    valueColumn: \"_value\"\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    exists r.qrcode and\r\n    exists r.temperature\r\n)\r\n\r\n|\u003e map(fn: (r) =\u003e ({\r\n    _time: r._time,\r\n    qrcode: string(v: r.qrcode),\r\n    _value: r.temperature\r\n}))\r\n\r\n|\u003e group(columns: [\"qrcode\"])\r\n\r\n|\u003e aggregateWindow(\r\n    every: v.windowPeriod,\r\n    fn: last,\r\n    createEmpty: false\r\n)\r\n\r\n|\u003e keep(columns: [\r\n    \"_time\",\r\n    \"_value\",\r\n    \"qrcode\"\r\n])",
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "transparent":  true,
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "default":  false,
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB}"
+                                      },
                        "description":  "",
                        "fieldConfig":  {
                                            "defaults":  {
@@ -907,10 +1132,10 @@
                                                          ]
                                        },
                        "gridPos":  {
-                                       "h":  8,
+                                       "h":  7,
                                        "w":  12,
                                        "x":  0,
-                                       "y":  9
+                                       "y":  13
                                    },
                        "id":  34,
                        "options":  {
@@ -952,93 +1177,74 @@
                        "fieldConfig":  {
                                            "defaults":  {
                                                             "color":  {
-                                                                          "fixedColor":  "light-orange",
-                                                                          "mode":  "palette-classic"
+                                                                          "mode":  "thresholds"
                                                                       },
-                                                            "custom":  {
-                                                                           "axisBorderShow":  false,
-                                                                           "axisCenteredZero":  false,
-                                                                           "axisColorMode":  "text",
-                                                                           "axisLabel":  "",
-                                                                           "axisPlacement":  "auto",
-                                                                           "barAlignment":  0,
-                                                                           "barWidthFactor":  0.6,
-                                                                           "drawStyle":  "line",
-                                                                           "fillOpacity":  0,
-                                                                           "gradientMode":  "none",
-                                                                           "hideFrom":  {
-                                                                                            "legend":  false,
-                                                                                            "tooltip":  false,
-                                                                                            "viz":  false
-                                                                                        },
-                                                                           "insertNulls":  false,
-                                                                           "lineInterpolation":  "linear",
-                                                                           "lineWidth":  1,
-                                                                           "pointSize":  5,
-                                                                           "scaleDistribution":  {
-                                                                                                     "type":  "linear"
-                                                                                                 },
-                                                                           "showPoints":  "auto",
-                                                                           "spanNulls":  false,
-                                                                           "stacking":  {
-                                                                                            "group":  "A",
-                                                                                            "mode":  "none"
-                                                                                        },
-                                                                           "thresholdsStyle":  {
-                                                                                                   "mode":  "dashed"
-                                                                                               }
-                                                                       },
-                                                            "decimals":  1,
+                                                            "fieldMinMax":  true,
                                                             "mappings":  [
-
+                                                                             {
+                                                                                 "options":  {
+                                                                                                 "match":  "null",
+                                                                                                 "result":  {
+                                                                                                                "color":  "#464646",
+                                                                                                                "index":  0
+                                                                                                            }
+                                                                                             },
+                                                                                 "type":  "special"
+                                                                             },
+                                                                             {
+                                                                                 "options":  {
+                                                                                                 "pattern":  ".*\\.$",
+                                                                                                 "result":  {
+                                                                                                                "color":  "red",
+                                                                                                                "index":  1
+                                                                                                            }
+                                                                                             },
+                                                                                 "type":  "regex"
+                                                                             }
                                                                          ],
-                                                            "max":  91,
-                                                            "min":  20,
                                                             "thresholds":  {
                                                                                "mode":  "absolute",
                                                                                "steps":  [
                                                                                              {
-                                                                                                 "color":  "light-orange",
+                                                                                                 "color":  "green",
                                                                                                  "value":  null
-                                                                                             },
-                                                                                             {
-                                                                                                 "color":  "red",
-                                                                                                 "value":  45
-                                                                                             },
-                                                                                             {
-                                                                                                 "color":  "red",
-                                                                                                 "value":  90.1
                                                                                              }
                                                                                          ]
                                                                            },
-                                                            "unit":  "celsius"
+                                                            "unit":  "string"
                                                         },
                                            "overrides":  [
 
                                                          ]
                                        },
                        "gridPos":  {
-                                       "h":  8,
+                                       "h":  3,
                                        "w":  12,
                                        "x":  12,
-                                       "y":  9
+                                       "y":  17
                                    },
-                       "id":  31,
+                       "id":  37,
                        "options":  {
-                                       "legend":  {
-                                                      "calcs":  [
-
-                                                                ],
-                                                      "displayMode":  "list",
-                                                      "placement":  "bottom",
-                                                      "showLegend":  true
-                                                  },
-                                       "tooltip":  {
-                                                       "mode":  "single",
-                                                       "sort":  "none"
-                                                   }
+                                       "colorMode":  "background",
+                                       "graphMode":  "none",
+                                       "justifyMode":  "center",
+                                       "orientation":  "auto",
+                                       "percentChangeColorMode":  "standard",
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "/^_value$/",
+                                                             "values":  true
+                                                         },
+                                       "showPercentChange":  false,
+                                       "text":  {
+                                                    "valueSize":  20
+                                                },
+                                       "textMode":  "value_and_name",
+                                       "wideLayout":  false
                                    },
-                       "pluginVersion":  "10.4.19+security-01",
+                       "pluginVersion":  "11.2.0",
                        "targets":  [
                                        {
                                            "datasource":  {
@@ -1046,12 +1252,13 @@
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
                                            "hide":  false,
-                                           "query":  "from(bucket: \"${bucket}\")\r\n|\u003e range(\r\n    start: v.timeRangeStart,\r\n    stop: v.timeRangeStop\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r[\"_measurement\"] == \"${meas}\" and\r\n    (\r\n        r[\"_field\"] == \"qrcode\" or\r\n        r[\"_field\"] == \"temperature\"\r\n    )\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r[\"return_code\"] =~ /^${return_code:regex}$/\r\n)\r\n\r\n|\u003e map(fn: (r) =\u003e ({\r\n    r with\r\n    slot_key:\r\n        string(v: r.storehouse_id) + \"|\" +\r\n        string(v: r.pallet_position) + \"|\" +\r\n        string(v: r.position_id)\r\n}))\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r.slot_key =~ /^${slot_filter:regex}$/\r\n)\r\n\r\n|\u003e pivot(\r\n    rowKey: [\r\n        \"_time\",\r\n        \"storehouse_id\",\r\n        \"pallet_position\",\r\n        \"position_id\",\r\n        \"return_code\"\r\n    ],\r\n    columnKey: [\"_field\"],\r\n    valueColumn: \"_value\"\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    exists r.qrcode and\r\n    exists r.temperature\r\n)\r\n\r\n|\u003e map(fn: (r) =\u003e ({\r\n    _time: r._time,\r\n    qrcode: string(v: r.qrcode),\r\n    _value: r.temperature\r\n}))\r\n\r\n|\u003e group(columns: [\"qrcode\"])\r\n\r\n|\u003e aggregateWindow(\r\n    every: v.windowPeriod,\r\n    fn: last,\r\n    createEmpty: false\r\n)\r\n\r\n|\u003e keep(columns: [\r\n    \"_time\",\r\n    \"_value\",\r\n    \"qrcode\"\r\n])",
+                                           "query":  "from(bucket: \"${bucket}\")\r\n    |\u003e range(\r\n        start: v.timeRangeStart,\r\n        stop: v.timeRangeStop\r\n    )\r\n\r\n    |\u003e filter(fn: (r) =\u003e\r\n        r[\"_measurement\"] == \"${meas}\" and\r\n        (\r\n            r[\"_field\"] == \"serialboard_id\" or\r\n            r[\"_field\"] =~ /^wire_voltage_[1-5]$/\r\n        )\r\n    )\r\n\r\n    |\u003e filter(fn: (r) =\u003e\r\n        r[\"return_code\"] =~ /^${return_code:regex}$/\r\n    )\r\n\r\n    // Build slot key\r\n    |\u003e map(fn: (r) =\u003e ({\r\n        r with\r\n        slot_key:\r\n            string(v: r.storehouse_id) + \"|\" +\r\n            string(v: r.pallet_position) + \"|\" +\r\n            string(v: r.position_id)\r\n    }))\r\n\r\n    // Filter selected physical slots\r\n    |\u003e filter(fn: (r) =\u003e\r\n        r.slot_key =~ /^${slot_filter:regex}$/\r\n    )\r\n\r\n    // Convert SerialBoard ID and wire voltages into columns\r\n    |\u003e pivot(\r\n        rowKey: [\r\n            \"_time\",\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\",\r\n            \"return_code\"\r\n        ],\r\n        columnKey: [\"_field\"],\r\n        valueColumn: \"_value\"\r\n    )\r\n\r\n    // Keep only complete records\r\n    |\u003e filter(fn: (r) =\u003e\r\n        exists r.serialboard_id and\r\n        exists r.wire_voltage_1 and\r\n        exists r.wire_voltage_2 and\r\n        exists r.wire_voltage_3 and\r\n        exists r.wire_voltage_4 and\r\n        exists r.wire_voltage_5\r\n    )\r\n\r\n    // Keep timestamp and required fields\r\n    |\u003e map(fn: (r) =\u003e ({\r\n        _time: r._time,\r\n        serialboard_id: string(v: r.serialboard_id),\r\n        wire_voltage_1: r.wire_voltage_1,\r\n        wire_voltage_2: r.wire_voltage_2,\r\n        wire_voltage_3: r.wire_voltage_3,\r\n        wire_voltage_4: r.wire_voltage_4,\r\n        wire_voltage_5: r.wire_voltage_5\r\n    }))\r\n\r\n    // One group per SerialBoard ID\r\n    |\u003e group(columns: [\"serialboard_id\"])\r\n\r\n    // Latest record first\r\n    |\u003e sort(\r\n        columns: [\"_time\"],\r\n        desc: true\r\n    )\r\n\r\n    // Keep only latest record for each SerialBoard ID\r\n    |\u003e limit(n: 1)\r\n\r\n    // Merge all SerialBoard IDs for sorting\r\n    |\u003e group()\r\n\r\n    // SerialBoard ID ascending\r\n    |\u003e sort(\r\n        columns: [\"serialboard_id\"],\r\n        desc: false\r\n    )\r\n\r\n    // Final Grafana output\r\n    |\u003e map(fn: (r) =\u003e ({\r\n        _field: r.serialboard_id,\r\n\r\n        _value:\r\n            string(v: r.wire_voltage_1) + \" | \" +\r\n            string(v: r.wire_voltage_2) + \" | \" +\r\n            string(v: r.wire_voltage_3) + \" | \" +\r\n            string(v: r.wire_voltage_4) + \" | \" +\r\n            string(v: r.wire_voltage_5) +\r\n            (\r\n                if r.wire_voltage_1 \u003e= 1500 or\r\n                   r.wire_voltage_2 \u003e= 1500 or\r\n                   r.wire_voltage_3 \u003e= 1500 or\r\n                   r.wire_voltage_4 \u003e= 1500 or\r\n                   r.wire_voltage_5 \u003e= 1500\r\n                then \".\"\r\n                else \"\"\r\n            )\r\n    }))",
                                            "refId":  "A"
                                        }
                                    ],
+                       "title":  "WireVoltage",
                        "transparent":  true,
-                       "type":  "timeseries"
+                       "type":  "stat"
                    },
                    {
                        "datasource":  {
@@ -1102,7 +1309,7 @@
                                        "h":  3,
                                        "w":  4,
                                        "x":  0,
-                                       "y":  17
+                                       "y":  20
                                    },
                        "id":  36,
                        "options":  {
@@ -1229,7 +1436,7 @@
                                        "h":  3,
                                        "w":  4,
                                        "x":  4,
-                                       "y":  17
+                                       "y":  20
                                    },
                        "id":  41,
                        "maxDataPoints":  100000,
@@ -1309,7 +1516,7 @@
                                        "h":  3,
                                        "w":  4,
                                        "x":  8,
-                                       "y":  17
+                                       "y":  20
                                    },
                        "id":  39,
                        "options":  {
@@ -1358,99 +1565,6 @@
                        "fieldConfig":  {
                                            "defaults":  {
                                                             "color":  {
-                                                                          "mode":  "thresholds"
-                                                                      },
-                                                            "fieldMinMax":  true,
-                                                            "mappings":  [
-                                                                             {
-                                                                                 "options":  {
-                                                                                                 "match":  "null",
-                                                                                                 "result":  {
-                                                                                                                "color":  "#464646",
-                                                                                                                "index":  0
-                                                                                                            }
-                                                                                             },
-                                                                                 "type":  "special"
-                                                                             },
-                                                                             {
-                                                                                 "options":  {
-                                                                                                 "pattern":  ".*\\.$",
-                                                                                                 "result":  {
-                                                                                                                "color":  "red",
-                                                                                                                "index":  1
-                                                                                                            }
-                                                                                             },
-                                                                                 "type":  "regex"
-                                                                             }
-                                                                         ],
-                                                            "thresholds":  {
-                                                                               "mode":  "absolute",
-                                                                               "steps":  [
-                                                                                             {
-                                                                                                 "color":  "green",
-                                                                                                 "value":  null
-                                                                                             }
-                                                                                         ]
-                                                                           },
-                                                            "unit":  "string"
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "gridPos":  {
-                                       "h":  3,
-                                       "w":  12,
-                                       "x":  12,
-                                       "y":  17
-                                   },
-                       "id":  37,
-                       "options":  {
-                                       "colorMode":  "background",
-                                       "graphMode":  "none",
-                                       "justifyMode":  "center",
-                                       "orientation":  "auto",
-                                       "percentChangeColorMode":  "standard",
-                                       "reduceOptions":  {
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  "/^_value$/",
-                                                             "values":  true
-                                                         },
-                                       "showPercentChange":  false,
-                                       "text":  {
-                                                    "valueSize":  20
-                                                },
-                                       "textMode":  "value_and_name",
-                                       "wideLayout":  false
-                                   },
-                       "pluginVersion":  "11.2.0",
-                       "targets":  [
-                                       {
-                                           "datasource":  {
-                                                              "type":  "influxdb",
-                                                              "uid":  "${DS_INFLUXDB}"
-                                                          },
-                                           "hide":  false,
-                                           "query":  "from(bucket: \"${bucket}\")\r\n    |\u003e range(\r\n        start: v.timeRangeStart,\r\n        stop: v.timeRangeStop\r\n    )\r\n\r\n    |\u003e filter(fn: (r) =\u003e\r\n        r[\"_measurement\"] == \"${meas}\" and\r\n        (\r\n            r[\"_field\"] == \"serialboard_id\" or\r\n            r[\"_field\"] =~ /^wire_voltage_[1-5]$/\r\n        )\r\n    )\r\n\r\n    |\u003e filter(fn: (r) =\u003e\r\n        r[\"return_code\"] =~ /^${return_code:regex}$/\r\n    )\r\n\r\n    // Build slot key\r\n    |\u003e map(fn: (r) =\u003e ({\r\n        r with\r\n        slot_key:\r\n            string(v: r.storehouse_id) + \"|\" +\r\n            string(v: r.pallet_position) + \"|\" +\r\n            string(v: r.position_id)\r\n    }))\r\n\r\n    // Filter selected physical slots\r\n    |\u003e filter(fn: (r) =\u003e\r\n        r.slot_key =~ /^${slot_filter:regex}$/\r\n    )\r\n\r\n    // Convert SerialBoard ID and wire voltages into columns\r\n    |\u003e pivot(\r\n        rowKey: [\r\n            \"_time\",\r\n            \"storehouse_id\",\r\n            \"pallet_position\",\r\n            \"position_id\",\r\n            \"return_code\"\r\n        ],\r\n        columnKey: [\"_field\"],\r\n        valueColumn: \"_value\"\r\n    )\r\n\r\n    // Keep only complete records\r\n    |\u003e filter(fn: (r) =\u003e\r\n        exists r.serialboard_id and\r\n        exists r.wire_voltage_1 and\r\n        exists r.wire_voltage_2 and\r\n        exists r.wire_voltage_3 and\r\n        exists r.wire_voltage_4 and\r\n        exists r.wire_voltage_5\r\n    )\r\n\r\n    // Keep timestamp and required fields\r\n    |\u003e map(fn: (r) =\u003e ({\r\n        _time: r._time,\r\n        serialboard_id: string(v: r.serialboard_id),\r\n        wire_voltage_1: r.wire_voltage_1,\r\n        wire_voltage_2: r.wire_voltage_2,\r\n        wire_voltage_3: r.wire_voltage_3,\r\n        wire_voltage_4: r.wire_voltage_4,\r\n        wire_voltage_5: r.wire_voltage_5\r\n    }))\r\n\r\n    // One group per SerialBoard ID\r\n    |\u003e group(columns: [\"serialboard_id\"])\r\n\r\n    // Latest record first\r\n    |\u003e sort(\r\n        columns: [\"_time\"],\r\n        desc: true\r\n    )\r\n\r\n    // Keep only latest record for each SerialBoard ID\r\n    |\u003e limit(n: 1)\r\n\r\n    // Merge all SerialBoard IDs for sorting\r\n    |\u003e group()\r\n\r\n    // SerialBoard ID ascending\r\n    |\u003e sort(\r\n        columns: [\"serialboard_id\"],\r\n        desc: false\r\n    )\r\n\r\n    // Final Grafana output\r\n    |\u003e map(fn: (r) =\u003e ({\r\n        _field: r.serialboard_id,\r\n\r\n        _value:\r\n            string(v: r.wire_voltage_1) + \" | \" +\r\n            string(v: r.wire_voltage_2) + \" | \" +\r\n            string(v: r.wire_voltage_3) + \" | \" +\r\n            string(v: r.wire_voltage_4) + \" | \" +\r\n            string(v: r.wire_voltage_5) +\r\n            (\r\n                if r.wire_voltage_1 \u003e= 1500 or\r\n                   r.wire_voltage_2 \u003e= 1500 or\r\n                   r.wire_voltage_3 \u003e= 1500 or\r\n                   r.wire_voltage_4 \u003e= 1500 or\r\n                   r.wire_voltage_5 \u003e= 1500\r\n                then \".\"\r\n                else \"\"\r\n            )\r\n    }))",
-                                           "refId":  "A"
-                                       }
-                                   ],
-                       "title":  "WireVoltage",
-                       "transparent":  true,
-                       "type":  "stat"
-                   },
-                   {
-                       "datasource":  {
-                                          "default":  false,
-                                          "type":  "influxdb",
-                                          "uid":  "${DS_INFLUXDB}"
-                                      },
-                       "description":  "",
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "color":  {
                                                                           "fixedColor":  "light-orange",
                                                                           "mode":  "palette-classic"
                                                                       },
@@ -1460,6 +1574,8 @@
                                                                            "axisColorMode":  "text",
                                                                            "axisLabel":  "",
                                                                            "axisPlacement":  "auto",
+                                                                           "axisSoftMax":  600,
+                                                                           "axisSoftMin":  0,
                                                                            "barAlignment":  0,
                                                                            "barWidthFactor":  0.6,
                                                                            "drawStyle":  "line",
@@ -1491,114 +1607,6 @@
                                                             "mappings":  [
 
                                                                          ],
-                                                            "max":  27,
-                                                            "min":  17,
-                                                            "thresholds":  {
-                                                                               "mode":  "absolute",
-                                                                               "steps":  [
-                                                                                             {
-                                                                                                 "color":  "green",
-                                                                                                 "value":  null
-                                                                                             },
-                                                                                             {
-                                                                                                 "color":  "light-red",
-                                                                                                 "value":  25
-                                                                                             }
-                                                                                         ]
-                                                                           },
-                                                            "unit":  "amp"
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "gridPos":  {
-                                       "h":  8,
-                                       "w":  12,
-                                       "x":  0,
-                                       "y":  20
-                                   },
-                       "id":  32,
-                       "options":  {
-                                       "legend":  {
-                                                      "calcs":  [
-
-                                                                ],
-                                                      "displayMode":  "list",
-                                                      "placement":  "bottom",
-                                                      "showLegend":  true
-                                                  },
-                                       "tooltip":  {
-                                                       "mode":  "single",
-                                                       "sort":  "none"
-                                                   }
-                                   },
-                       "pluginVersion":  "10.4.19+security-01",
-                       "targets":  [
-                                       {
-                                           "datasource":  {
-                                                              "type":  "influxdb",
-                                                              "uid":  "${DS_INFLUXDB}"
-                                                          },
-                                           "hide":  false,
-                                           "query":  "from(bucket: \"${bucket}\")\r\n|\u003e range(\r\n    start: v.timeRangeStart,\r\n    stop: v.timeRangeStop\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r[\"_measurement\"] == \"${meas}\" and\r\n    (\r\n        r[\"_field\"] == \"serialboard_id\" or\r\n        r[\"_field\"] == \"current\"\r\n    )\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r[\"return_code\"] =~ /^${return_code:regex}$/\r\n)\r\n\r\n|\u003e map(fn: (r) =\u003e ({\r\n    r with\r\n    slot_key:\r\n        string(v: r.storehouse_id) + \"|\" +\r\n        string(v: r.pallet_position) + \"|\" +\r\n        string(v: r.position_id)\r\n}))\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r.slot_key =~ /^${slot_filter:regex}$/\r\n)\r\n\r\n|\u003e pivot(\r\n    rowKey: [\r\n        \"_time\",\r\n        \"storehouse_id\",\r\n        \"pallet_position\",\r\n        \"position_id\",\r\n        \"return_code\"\r\n    ],\r\n    columnKey: [\"_field\"],\r\n    valueColumn: \"_value\"\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    exists r.serialboard_id and\r\n    exists r.current\r\n)\r\n\r\n|\u003e map(fn: (r) =\u003e ({\r\n    _time: r._time,\r\n    serialboard_id: string(v: r.serialboard_id),\r\n    _value: r.current\r\n}))\r\n\r\n|\u003e group(columns: [\"serialboard_id\"])\r\n\r\n|\u003e aggregateWindow(\r\n    every: v.windowPeriod,\r\n    fn: last,\r\n    createEmpty: false\r\n)\r\n\r\n|\u003e keep(columns: [\r\n    \"_time\",\r\n    \"_value\",\r\n    \"serialboard_id\"\r\n])",
-                                           "refId":  "A"
-                                       }
-                                   ],
-                       "transparent":  true,
-                       "type":  "timeseries"
-                   },
-                   {
-                       "datasource":  {
-                                          "default":  false,
-                                          "type":  "influxdb",
-                                          "uid":  "${DS_INFLUXDB}"
-                                      },
-                       "description":  "",
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "color":  {
-                                                                          "fixedColor":  "light-orange",
-                                                                          "mode":  "palette-classic"
-                                                                      },
-                                                            "custom":  {
-                                                                           "axisBorderShow":  false,
-                                                                           "axisCenteredZero":  false,
-                                                                           "axisColorMode":  "text",
-                                                                           "axisLabel":  "",
-                                                                           "axisPlacement":  "auto",
-                                                                           "barAlignment":  0,
-                                                                           "barWidthFactor":  0.6,
-                                                                           "drawStyle":  "line",
-                                                                           "fillOpacity":  0,
-                                                                           "gradientMode":  "none",
-                                                                           "hideFrom":  {
-                                                                                            "legend":  false,
-                                                                                            "tooltip":  false,
-                                                                                            "viz":  false
-                                                                                        },
-                                                                           "insertNulls":  false,
-                                                                           "lineInterpolation":  "linear",
-                                                                           "lineWidth":  1,
-                                                                           "pointSize":  5,
-                                                                           "scaleDistribution":  {
-                                                                                                     "type":  "linear"
-                                                                                                 },
-                                                                           "showPoints":  "auto",
-                                                                           "spanNulls":  false,
-                                                                           "stacking":  {
-                                                                                            "group":  "A",
-                                                                                            "mode":  "none"
-                                                                                        },
-                                                                           "thresholdsStyle":  {
-                                                                                                   "mode":  "dashed"
-                                                                                               }
-                                                                       },
-                                                            "decimals":  1,
-                                                            "mappings":  [
-
-                                                                         ],
-                                                            "max":  1500,
                                                             "min":  0,
                                                             "thresholds":  {
                                                                                "mode":  "absolute",
@@ -1609,7 +1617,7 @@
                                                                                              },
                                                                                              {
                                                                                                  "color":  "red",
-                                                                                                 "value":  1500
+                                                                                                 "value":  600
                                                                                              }
                                                                                          ]
                                                                            },
@@ -1620,7 +1628,7 @@
                                                          ]
                                        },
                        "gridPos":  {
-                                       "h":  8,
+                                       "h":  7,
                                        "w":  12,
                                        "x":  12,
                                        "y":  20
@@ -1654,9 +1662,116 @@
                                    ],
                        "transparent":  true,
                        "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "default":  false,
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB}"
+                                      },
+                       "description":  "",
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "fixedColor":  "light-orange",
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "axisSoftMax":  20,
+                                                                           "axisSoftMin":  0,
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  0,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "auto",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "dashed"
+                                                                                               }
+                                                                       },
+                                                            "decimals":  1,
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "light-red",
+                                                                                                 "value":  20
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "unit":  "amp"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  23
+                                   },
+                       "id":  32,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  true
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "10.4.19+security-01",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB}"
+                                                          },
+                                           "hide":  false,
+                                           "query":  "from(bucket: \"${bucket}\")\r\n|\u003e range(\r\n    start: v.timeRangeStart,\r\n    stop: v.timeRangeStop\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r[\"_measurement\"] == \"${meas}\" and\r\n    (\r\n        r[\"_field\"] == \"serialboard_id\" or\r\n        r[\"_field\"] == \"current\"\r\n    )\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r[\"return_code\"] =~ /^${return_code:regex}$/\r\n)\r\n\r\n|\u003e map(fn: (r) =\u003e ({\r\n    r with\r\n    slot_key:\r\n        string(v: r.storehouse_id) + \"|\" +\r\n        string(v: r.pallet_position) + \"|\" +\r\n        string(v: r.position_id)\r\n}))\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    r.slot_key =~ /^${slot_filter:regex}$/\r\n)\r\n\r\n|\u003e pivot(\r\n    rowKey: [\r\n        \"_time\",\r\n        \"storehouse_id\",\r\n        \"pallet_position\",\r\n        \"position_id\",\r\n        \"return_code\"\r\n    ],\r\n    columnKey: [\"_field\"],\r\n    valueColumn: \"_value\"\r\n)\r\n\r\n|\u003e filter(fn: (r) =\u003e\r\n    exists r.serialboard_id and\r\n    exists r.current\r\n)\r\n\r\n|\u003e map(fn: (r) =\u003e ({\r\n    _time: r._time,\r\n    serialboard_id: string(v: r.serialboard_id),\r\n    _value: r.current\r\n}))\r\n\r\n|\u003e group(columns: [\"serialboard_id\"])\r\n\r\n|\u003e aggregateWindow(\r\n    every: v.windowPeriod,\r\n    fn: last,\r\n    createEmpty: false\r\n)\r\n\r\n|\u003e keep(columns: [\r\n    \"_time\",\r\n    \"_value\",\r\n    \"serialboard_id\"\r\n])",
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "transparent":  true,
+                       "type":  "timeseries"
                    }
                ],
-    "refresh":  "5s",
+    "refresh":  "",
     "schemaVersion":  39,
     "tags":  [
 
@@ -2257,6 +2372,32 @@
                                         "skipUrlSync":  false,
                                         "sort":  0,
                                         "type":  "query"
+                                    },
+                                    {
+                                        "current":  {
+                                                        "isNone":  true,
+                                                        "selected":  false,
+                                                        "text":  "None",
+                                                        "value":  ""
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "mssql",
+                                                           "uid":  "${DS_MSSQL}"
+                                                       },
+                                        "definition":  "",
+                                        "hide":  2,
+                                        "includeAll":  false,
+                                        "multi":  false,
+                                        "name":  "sb_step",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  0,
+                                        "type":  "query"
                                     }
                                 ]
                    },
@@ -2283,25 +2424,7 @@
                    },
     "timezone":  "",
     "title":  "Rack Data Query",
-    "uid":  "YIql0GnK2l",
-    "version":  3,
-    "weekStart":  "",
-    "__inputs":  [
-                     {
-                         "name":  "DS_INFLUXDB",
-                         "label":  "InfluxDB",
-                         "description":  "",
-                         "type":  "datasource",
-                         "pluginId":  "influxdb",
-                         "pluginName":  "InfluxDB"
-                     },
-                     {
-                         "name":  "DS_MSSQL",
-                         "label":  "MSSQL",
-                         "description":  "",
-                         "type":  "datasource",
-                         "pluginId":  "mssql",
-                         "pluginName":  "Microsoft SQL Server"
-                     }
-                 ]
+    "uid":  "iDT4cr22P8",
+    "version":  1,
+    "weekStart":  ""
 }

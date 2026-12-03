@@ -15,10 +15,16 @@ import threading
 import time
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append(
+    os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    )
+)
 import balps.influxdb_mgr
 import balps.mssql_mgr
-from remote_mode_api import RemoteBatteryModeAPI
+from remote_mode_api import RemoteModeClient
 from balps import log_mgr
+from plugins.w2002_w2003_scheduler import W2002W2003Scheduler
 
 
 class XMLSocketServer:
@@ -54,11 +60,19 @@ class XMLSocketServer:
             self.sockets_list = [self.server_socket]
             self.clients = {}
             self.request_xml = b""
-            # Operation command e.g. w2002 1 1 0
+            # W2002's last input field is a per-rack interval in seconds;
+            # W2003's last input field remains its charging step.
             self.cmd = ""
             self.cmd_start_idx = 0
             self.cmd_end_idx = 0
             self.cmd_step = 0
+            self.cmd_interval_sec = 0.0
+            self.cmd_lock = threading.Lock()
+            self._active_command_completion = None
+            self._cycle_command_active = False
+            self._w2002_schedule_snapshot = None
+            self._w2002_next_sh_id = None
+            self._w2002_next_send_at = None
             # Get charging cabinet information
             # The ServerMap table has StoreHouseID, PalletID, SerialBoardID, PalletPosition, Position and QRCODEID fields
             self.mssql_obj = balps.mssql_mgr.mssql_api()
@@ -67,6 +81,11 @@ class XMLSocketServer:
             self.influxdb_obj = balps.influxdb_mgr.influxdb_api()
             self.influxdb_obj.create_connect()
             self.ccs_api = None
+            self.w2002_w2003_scheduler = W2002W2003Scheduler(
+                self.submit_cycle_command,
+                self.logging,
+                self.clear_cycle_command,
+            )
         except Exception:
             self.logging.error(f"Xml server initialization failed\n{self.logger.get_slim_error_log()}")
 
@@ -677,7 +696,7 @@ class XMLSocketServer:
             trx_id = root.find("./BODY/TRX_ID").text
             # storehouse_id = root.findtext(".//StoreHouseID")
             # if storehouse_id:
-            #     self.logging.info(f"{message_name} | shid: {storehouse_id}")
+            #     self.logging.info(f"{message_name} | shid: [R{storehouse_id}]")
 
             # self.logging.debug(f"{minidom.parseString(xml_string).toprettyxml(indent='    ')}")  # noqa: S318
             storehouse_id = root.findtext("./BODY/StoreHouseID")
@@ -714,7 +733,10 @@ class XMLSocketServer:
                 if message_name and message_name.strip()
                 else None
             )
-            self.logging.debug(f"{msg_code} | {return_code} | {storehouse_id} | {transaction_id[-6:]} | {trx_id[-6:]} | {return_msg}")
+            if storehouse_id == None:
+                self.logging.debug(f"{msg_code} | {return_code} | [{storehouse_id}] | {transaction_id[-6:]} | {trx_id[-6:]} | {return_msg}")
+            else:
+                self.logging.debug(f"{msg_code} | {return_code} | [R{storehouse_id}] | {transaction_id[-6:]} | {trx_id[-6:]} | {return_msg}")
             
             request_xml = b""
             # Create and send reply
@@ -761,6 +783,90 @@ class XMLSocketServer:
         except ET.ParseError:
             self.logging.error(f"handle_power failed\n{self.logger.get_slim_error_log()}")
 
+    def submit_cycle_command(self, command, start_idx, end_idx, step):
+        """Publish an automated command and return its send-completion event."""
+        completion = threading.Event()
+        with self.cmd_lock:
+            self.cmd = ""
+            self.cmd_start_idx = start_idx
+            self.cmd_end_idx = end_idx
+            self.cmd_step = step
+            self.cmd_interval_sec = 1.0 if command == "w2002" else 0.0
+            self._w2002_schedule_snapshot = None
+            self._w2002_next_sh_id = None
+            self._w2002_next_send_at = None
+            self._active_command_completion = completion
+            self._cycle_command_active = True
+            self.cmd = command
+        return completion
+
+    def clear_cycle_command(self):
+        """Cancel an in-flight automated command and release its scheduler."""
+        with self.cmd_lock:
+            if not self._cycle_command_active:
+                return
+            completion = self._active_command_completion
+            self._active_command_completion = None
+            self._cycle_command_active = False
+            self.cmd = ""
+            self.cmd_interval_sec = 0.0
+            self._w2002_schedule_snapshot = None
+            self._w2002_next_sh_id = None
+            self._w2002_next_send_at = None
+        if completion is not None:
+            completion.set()
+
+    def handle_wcycle_command(self, args):
+        """Start, reconfigure, inspect, or stop the W2002/W2003 cycle."""
+        if args and args[0] == "status":
+            running, intervals = self.w2002_w2003_scheduler.status()
+            if intervals is None:
+                self.logging.info("[W-CYCLE] schedule is not configured")
+            else:
+                state = "running" if running else "stopped"
+                self.logging.info(
+                    f"[W-CYCLE] {state}; W2002 every {intervals[0]:g} min, "
+                    f"W2003 steps every {intervals[1]:g} min"
+                )
+            return
+
+        if args and args[0] == "stop":
+            if self.w2002_w2003_scheduler.stop():
+                self.logging.info("[W-CYCLE] schedule stopped")
+            else:
+                self.logging.info("[W-CYCLE] schedule is not running")
+            return
+
+        if args and args[0] == "start":
+            args = args[1:]
+        if len(args) not in (0, 2):
+            self.logging.info(
+                "Usage: wcycle [W2002 interval minutes] "
+                "[W2003 step interval minutes] | wcycle stop | wcycle status"
+            )
+            return
+
+        w2002_minutes, w2003_minutes = (30, 5) if not args else args
+        try:
+            self.w2002_w2003_scheduler.start(
+                w2002_minutes,
+                w2003_minutes,
+                minimum_cycle_overhead_seconds=84,
+            )
+        except ValueError as exc:
+            self.logging.info(
+                f"[W-CYCLE] {exc}. This server sends W2002 to 84 racks "
+                "one second apart, so use W2002 interval >= 1.4 + "
+                "3 x W2003 interval minutes."
+            )
+            return
+
+        self.logging.info(
+            f"[W-CYCLE] started/reconfigured; W2002 every "
+            f"{float(w2002_minutes):g} min, W2003 steps every "
+            f"{float(w2003_minutes):g} min"
+        )
+
     def handle_input_cmd(self):
         """input command handler
 
@@ -784,18 +890,53 @@ class XMLSocketServer:
                     continue
                 else:
                     inputs = user_input.split()
+                    if inputs[0] == "wcycle":
+                        self.handle_wcycle_command(inputs[1:])
+                        continue
                     if len(inputs) == 4:
-                        self.cmd = inputs[0]
                         try:
-                            self.cmd_start_idx = int(inputs[1])
-                            self.cmd_end_idx = int(inputs[2])
-                            self.cmd_step = int(inputs[3])
+                            command = inputs[0].lower()
+                            if command not in {"w2002", "w2003", "w2004", "w2005"}:
+                                raise ValueError("Unsupported XMLServer command")
+                            start_idx = int(inputs[1])
+                            end_idx = int(inputs[2])
+                            if command == "w2002":
+                                interval_sec = float(inputs[3])
+                                if not math.isfinite(interval_sec) or interval_sec < 0:
+                                    raise ValueError(
+                                        "W2002 interval must be a finite non-negative number"
+                                    )
+                                command_step = 0
+                            else:
+                                command_step = int(inputs[3])
+                                interval_sec = 0.0
+                            if end_idx < start_idx:
+                                raise ValueError("End StoreHouse ID must be >= start ID")
+
+                            if self.w2002_w2003_scheduler.status()[0]:
+                                self.w2002_w2003_scheduler.stop()
+                                self.logging.info(
+                                    "[W-CYCLE] stopped so the manual command can run"
+                                )
+                            with self.cmd_lock:
+                                # Publish the command last so the run loop does not
+                                # observe partially updated command parameters.
+                                self.cmd = ""
+                                self.cmd_start_idx = start_idx
+                                self.cmd_end_idx = end_idx
+                                self.cmd_step = command_step
+                                self.cmd_interval_sec = interval_sec
+                                self._w2002_schedule_snapshot = None
+                                self._w2002_next_sh_id = None
+                                self._w2002_next_send_at = None
+                                self.cmd = command
                         except ValueError:
                             self.logging.info(
                                 """Usage:
-                                Command [Start_StoreHouse_ID] [End_StoreHouse_ID] [Charging Step]
+                                Command [Start_StoreHouse_ID] [End_StoreHouse_ID] [W2002 Interval Seconds / W2003 Charging Step]
                                 Examples:
-                                > w2002 1 1 0...Set StoreHouseID 1 Config
+                                > w2002 1 1 0...Set StoreHouseID 1 Config (no interval)
+                                > w2002 1 84 1...Set StoreHouseID 1-84 Config, one rack per second
                                 > w2003 1 1 1...Change to Charging Step 1
                                 > w2003 1 1 2...Change to Charging Step 2
                                 > w2003 1 1 3...Change to Charging Step 3
@@ -847,17 +988,39 @@ class XMLSocketServer:
                 else:
                     inputs = user_input.split()
                     if len(inputs) == 4:
-                        self.cmd = inputs[0]
                         try:
-                            self.cmd_start_idx = int(inputs[1])
-                            self.cmd_end_idx = int(inputs[2])
-                            self.cmd_step = int(inputs[3])
+                            command = inputs[0].lower()
+                            if command not in {"w2002", "w2003", "w2004", "w2005"}:
+                                raise ValueError("Unsupported XMLServer command")
+                            start_idx = int(inputs[1])
+                            end_idx = int(inputs[2])
+                            if command == "w2002":
+                                interval_sec = float(inputs[3])
+                                if not math.isfinite(interval_sec) or interval_sec < 0:
+                                    raise ValueError(
+                                        "W2002 interval must be a finite non-negative number"
+                                    )
+                                command_step = 0
+                            else:
+                                command_step = int(inputs[3])
+                                interval_sec = 0.0
+                            if end_idx < start_idx:
+                                raise ValueError("End StoreHouse ID must be >= start ID")
+
+                            self.cmd = ""
+                            self.cmd_start_idx = start_idx
+                            self.cmd_end_idx = end_idx
+                            self.cmd_step = command_step
+                            self.cmd_interval_sec = interval_sec
+                            self._w2002_schedule_snapshot = None
+                            self.cmd = command
                         except ValueError:
                             self.logging.info(
                                 """Usage:
-                                Command [Start_StoreHouse_ID] [End_StoreHouse_ID] [Charging Step]
+                                Command [Start_StoreHouse_ID] [End_StoreHouse_ID] [W2002 Interval Seconds / W2003 Charging Step]
                                 Examples:
-                                > w2002 1 1 0...Set StoreHouseID 1 Config
+                                > w2002 1 1 0...Set StoreHouseID 1 Config (no interval)
+                                > w2002 1 84 1...Set StoreHouseID 1-84 Config, one rack per second
                                 > w2003 1 1 1...Change to Charging Step 1
                                 > w2003 1 1 2...Change to Charging Step 2
                                 > w2003 1 1 3...Change to Charging Step 3
@@ -874,15 +1037,16 @@ class XMLSocketServer:
                     else:
                         self.logging.info(
                             """Usage:
-                            Command [Start_StoreHouse_ID] [End_StoreHouse_ID] [Charging Step]
+                            Command [Start_StoreHouse_ID] [End_StoreHouse_ID] [W2002 Interval Seconds / W2003 Charging Step]
                             Examples:
-                            > w2002 1 1 0...Set StoreHouseID 1 Config
+                            > w2002 1 1 0...Set StoreHouseID 1 Config (no interval)
+                            > w2002 1 84 1...Set StoreHouseID 1-84 Config, one rack per second
                             > w2003 1 1 1...Change to Charging Step 1
                             > w2003 1 1 2...Change to Charging Step 2
                             > w2003 1 1 3...Change to Charging Step 3
                             > w2004 1 1 0...Get StoreHouseID 1 Status
                             > w2005 1 1 0...Stop StoreHouseID 1\n
-                            > w2002 1 10 0...Set StoreHouseID 1-10 Config
+                            > w2002 1 10 0...Set StoreHouseID 1-10 Config (no interval)
                             > w2003 1 10 1...Change to Charging Step 1
                             > w2003 1 10 2...Change to Charging Step 2
                             > w2003 1 10 3...Change to Charging Step 3
@@ -895,6 +1059,24 @@ class XMLSocketServer:
     def format_duration(self, seconds):
         """Convert total seconds to days, hours, minutes, seconds format."""
         return str(timedelta(seconds=int(seconds)))
+
+    def remote_mode_uri(self):
+        """Return the Pyro URI used by the remote battery-mode service."""
+        return os.getenv(
+            "REMOTE_MODE_URI",
+            "PYRO:battery_mode_api@192.168.127.99:8888",
+        )
+
+    def remote_mode_profile(self):
+        """Return the profile routed by the compatibility API (P1 or P2)."""
+        return os.getenv("REMOTE_MODE_PROFILE", "P1")
+
+    def _remote_mode_call(self, action, *args):
+        """Dispatch a battery mode command through remote_mode_api."""
+        profile = self.remote_mode_profile().upper()
+        if profile not in ("P1", "P2"):
+            raise ValueError(f"Unsupported REMOTE_MODE_PROFILE: {profile}")
+        return getattr(self.ccs_api, f"{profile.lower()}_{action}")(*args)
 
     def handle_autotest_script_large(self):
         """Autotest script handler
@@ -913,16 +1095,15 @@ class XMLSocketServer:
         try:
             round = 0
             start_time = time.time()
-            uri = "PYRO:battery_mode_api@192.168.127.99:8888"
-            self.ccs_api = RemoteBatteryModeAPI(uri)
-            res = self.ccs_api.connect_devices()
+            self.ccs_api = RemoteModeClient(self.remote_mode_uri())
+            res = self.ccs_api.connect()
             self.influxdb_obj.write_log_influxdb("DEBUG", f"Device Connection {res}", "system")
             self.logging.debug(f"{res}")
             while True:
                 try:
                     self.influxdb_obj.write_log_influxdb("DEBUG", "CCS Battery Entry", "system")
                     self.logging.info("Battery Entry")
-                    self.ccs_api.mode_battery_entry()
+                    self._remote_mode_call("battery_entry")
                     time.sleep(20)
                     self.influxdb_obj.write_log_influxdb("DEBUG", "CCS w2002 2 2 0", "system")
                     self.logging.info("w2002 2 2 0")
@@ -930,6 +1111,7 @@ class XMLSocketServer:
                     self.cmd_start_idx = 2
                     self.cmd_end_idx = 2
                     self.cmd_step = 0
+                    self.cmd_interval_sec = 0.0
                     time.sleep(10)
                     self.influxdb_obj.write_log_influxdb("DEBUG", "CCS w2002 5 8 0", "system")
                     self.logging.info("w2002 5 8 0")
@@ -937,6 +1119,7 @@ class XMLSocketServer:
                     self.cmd_start_idx = 5
                     self.cmd_end_idx = 8
                     self.cmd_step = 0
+                    self.cmd_interval_sec = 0.0
                     time.sleep(15)
 
                     for idx in range(1, 15):
@@ -958,7 +1141,7 @@ class XMLSocketServer:
 
                             self.influxdb_obj.write_log_influxdb("DEBUG", "CCS Battery CCC", "system")
                             self.logging.info("Battery CCC")
-                            self.ccs_api.mode_cc_charge(7)
+                            self._remote_mode_call("cc_charge", 7)
                             time.sleep(12)
 
                         else:
@@ -979,7 +1162,7 @@ class XMLSocketServer:
 
                             self.influxdb_obj.write_log_influxdb("DEBUG", "CCS Battery REST", "system")
                             self.logging.info("Battery REST")
-                            self.ccs_api.mode_idle(7)
+                            self._remote_mode_call("idle", 7)
                             time.sleep(12)
 
                     self.influxdb_obj.write_log_influxdb("DEBUG", "CCS w2003 2 2 3", "system")
@@ -998,7 +1181,7 @@ class XMLSocketServer:
                     time.sleep(10)
                     self.influxdb_obj.write_log_influxdb("DEBUG", "CCS Battery Exit", "system")
                     self.logging.info("Battery Exit")
-                    self.ccs_api.mode_battery_exit()
+                    self._remote_mode_call("battery_exit")
                     time.sleep(30)
                     round += 1
                     formatted_time = self.format_duration(time.time() - start_time)
@@ -1006,16 +1189,17 @@ class XMLSocketServer:
                     self.logging.info(f"Round {round} - {formatted_time}")
                 except Exception:
                     self.logging.info(
-                        """Usage:
-                        Command [Start_StoreHouse_ID] [End_StoreHouse_ID] [Charging Step]
+                            """Usage:
+                            Command [Start_StoreHouse_ID] [End_StoreHouse_ID] [W2002 Interval Seconds / W2003 Charging Step]
                         Examples:
-                        > w2002 1 1 0...Set StoreHouseID 1 Config
+                            > w2002 1 1 0...Set StoreHouseID 1 Config (no interval)
+                            > w2002 1 84 1...Set StoreHouseID 1-84 Config, one rack per second
                         > w2003 1 1 1...Change to Charging Step 1
                         > w2003 1 1 2...Change to Charging Step 2
                         > w2003 1 1 3...Change to Charging Step 3
                         > w2004 1 1 0...Get StoreHouseID 1 Status
                         > w2005 1 1 0...Stop StoreHouseID 1\n
-                        > w2002 1 10 0...Set StoreHouseID 1-10 Config
+                            > w2002 1 10 0...Set StoreHouseID 1-10 Config (no interval)
                         > w2003 1 10 1...Change to Charging Step 1
                         > w2003 1 10 2...Change to Charging Step 2
                         > w2003 1 10 3...Change to Charging Step 3
@@ -1032,6 +1216,8 @@ class XMLSocketServer:
         self.cmd_start_idx = start_idx
         self.cmd_end_idx = end_idx
         self.cmd_step = step
+        self.cmd_interval_sec = float(step) if cmd.lower() == "w2002" else 0.0
+        self._w2002_schedule_snapshot = None
         time.sleep(sleep_time)
 
         self.influxdb_obj.write_log_influxdb("DEBUG", f"CCS {cmd}", "system")
@@ -1044,22 +1230,21 @@ class XMLSocketServer:
         self.logging.info(f"{msg}")
 
         if msg == "Power ON Device":
-            uri = "PYRO:battery_mode_api@192.168.127.99:8888"
-            self.ccs_api = RemoteBatteryModeAPI(uri)
-            self.logging.info(f"Connect Device: {self.ccs_api.connect_devices()}")
+            self.ccs_api = RemoteModeClient(self.remote_mode_uri())
+            self.logging.info(f"Connect Device: {self.ccs_api.connect()}")
         else:
             self.check_power_on()
             if msg == "Battery Entry":
-                self.ccs_api.mode_battery_entry()
+                self._remote_mode_call("battery_entry")
                 time.sleep(process_time)
             elif msg == "Battery CCC":
-                self.ccs_api.mode_cc_charge(math.ceil(process_time / 2.8))
+                self._remote_mode_call("cc_charge", math.ceil(process_time / 2.8))
                 time.sleep(process_time)
             elif msg == "Battery REST":
-                self.ccs_api.mode_idle(math.ceil(process_time / 2.8))
+                self._remote_mode_call("idle", math.ceil(process_time / 2.8))
                 time.sleep(process_time)
             elif msg == "Battery Exit":
-                self.ccs_api.mode_battery_exit()
+                self._remote_mode_call("battery_exit")
                 time.sleep(process_time)
 
     def check_task_status(self, mssql_obj, task_names: list[str]):
@@ -1133,6 +1318,7 @@ class XMLSocketServer:
                         self.cmd_start_idx = 3
                         self.cmd_end_idx = 3
                         self.cmd_step = 0
+                        self.cmd_interval_sec = 0.0
                         time.sleep(10)
 
                         round += 1
@@ -1250,6 +1436,7 @@ class XMLSocketServer:
                     self.cmd_start_idx = 1
                     self.cmd_end_idx = 1
                     self.cmd_step = 0
+                    self.cmd_interval_sec = 0.0
                     time.sleep(10)
 
                     self.influxdb_obj.write_log_influxdb("DEBUG", "CCS w2003 1 84 1", "system")
@@ -1300,6 +1487,52 @@ class XMLSocketServer:
         except Exception:
             self.logging.error(f"handle_autotest_script failed\n{self.logger.get_slim_error_log()}")
 
+    def _send_rack_command(self, client_socket, command, sh_id, step=None):
+        tid = self.generate_transaction_id()
+        trxid = self.generate_transaction_id()
+
+        if command == "w2002":
+            request_xml = self.create_request_w2002_xml(
+                "StoreHouseStatusRequest",
+                tid,
+                trxid,
+                sh_id,
+            )
+            self.logging.debug(
+                f"[Send] W2002Req | None | [R{sh_id}] | {tid[-6:]} | {trxid[-6:]}"
+            )
+        elif command == "w2003":
+            request_xml = self.create_request_w2003_xml(
+                "StoreHouseStepCheckRequest",
+                tid,
+                trxid,
+                sh_id,
+                self.cmd_step if step is None else step,
+            )
+            self.logging.debug(
+                f"[Send] W2003Req | None | [R{sh_id}] | {tid[-6:]} | {trxid[-6:]}"
+            )
+        elif command == "w2004":
+            request_xml = self.create_request_w2004_xml(
+                "StoreHouseNGCheckRequest",
+                tid,
+                trxid,
+                sh_id,
+            )
+            self.logging.debug(f"[Send] W2004Req | None | [R{sh_id}] | {tid[-6:]} | {trxid[-6:]}")
+        elif command == "w2005":
+            request_xml = self.create_request_w2005_xml(
+                "JudgmentCompletionNotificationRequest",
+                tid,
+                trxid,
+                sh_id,
+            )
+            self.logging.debug(f"[Send] W2005Req | None | [R{sh_id}] | {tid[-6:]} | {trxid[-6:]}")
+        else:
+            raise ValueError(f"Unsupported command: {command}")
+
+        client_socket.sendall(struct.pack(">I", len(request_xml)) + request_xml)
+
     def run(self):  # noqa: C901
         """Process xml server
 
@@ -1320,8 +1553,53 @@ class XMLSocketServer:
             self.last_store_house_status = self.last_store_house_step_check = time.time()
             while True:
                 try:
-                    timeout = 1
-                    read_sockets, write_sockets, exception_sockets = select.select(self.sockets_list, self.sockets_list, self.sockets_list, timeout)
+                    with self.cmd_lock:
+                        command = str(self.cmd or "").lower()
+                        start_idx = int(self.cmd_start_idx)
+                        end_idx = int(self.cmd_end_idx)
+                        command_step = int(self.cmd_step)
+                        interval_sec = float(self.cmd_interval_sec or 0.0)
+                    scheduled_w2002 = None
+                    timeout = 1.0
+
+                    if command == "w2002" and interval_sec > 0:
+                        schedule = (
+                            command,
+                            start_idx,
+                            end_idx,
+                            interval_sec,
+                        )
+                        with self.cmd_lock:
+                            if self._w2002_schedule_snapshot != schedule:
+                                self._w2002_schedule_snapshot = schedule
+                                self._w2002_next_sh_id = schedule[1]
+                                self._w2002_next_send_at = time.monotonic()
+                            next_send_at = self._w2002_next_send_at
+                        scheduled_w2002 = schedule
+                        delay_until_next = max(
+                            0.0,
+                            next_send_at - time.monotonic(),
+                        )
+                        if delay_until_next > 0:
+                            timeout = min(timeout, delay_until_next)
+                            writable_clients = []
+                        else:
+                            writable_clients = list(self.clients)
+                    else:
+                        with self.cmd_lock:
+                            self._w2002_schedule_snapshot = None
+                            self._w2002_next_sh_id = None
+                            self._w2002_next_send_at = None
+                        writable_clients = (
+                            list(self.clients) if command else []
+                        )
+
+                    read_sockets, write_sockets, exception_sockets = select.select(
+                        self.sockets_list,
+                        writable_clients,
+                        self.sockets_list,
+                        timeout,
+                    )
 
                     for notified_socket in read_sockets:
                         if notified_socket == self.server_socket:
@@ -1358,46 +1636,88 @@ class XMLSocketServer:
                     for notified_socket in write_sockets:
                         if notified_socket in self.clients:
                             try:
-                                # Send w2002 and w2003 xml message
-                                for sh_id in range(self.cmd_start_idx, self.cmd_end_idx + 1):
-                                    tid = self.generate_transaction_id()
-                                    trxid = self.generate_transaction_id()
-                                    if self.cmd == "w2002":
-                                        request_xml = self.create_request_w2002_xml(
-                                            "StoreHouseStatusRequest",
-                                            tid,
-                                            trxid,
-                                            sh_id
+                                if scheduled_w2002:
+                                    with self.cmd_lock:
+                                        current_schedule = (
+                                            str(self.cmd or "").lower(),
+                                            int(self.cmd_start_idx),
+                                            int(self.cmd_end_idx),
+                                            float(self.cmd_interval_sec or 0.0),
                                         )
-                                        self.logging.debug(f"[Send] W2002Req | None | {sh_id} | {tid[-6:]} | {trxid[-6:]}")
-                                        notified_socket.sendall(struct.pack(">I", len(request_xml)) + request_xml)
-                                    elif self.cmd == "w2003":
-                                        request_xml = self.create_request_w2003_xml(
-                                            "StoreHouseStepCheckRequest",
-                                            tid,
-                                            trxid,
-                                            sh_id,
-                                            self.cmd_step
-                                        )
-                                        self.logging.debug(f"[Send] W2003Req | None | {sh_id} |  {tid[-6:]} | {trxid[-6:]}")
-                                        notified_socket.sendall(struct.pack(">I", len(request_xml)) + request_xml)
-                                    elif self.cmd == "w2004":
-                                        request_xml = self.create_request_w2004_xml(
-                                            "StoreHouseNGCheckRequest",
-                                            tid,
-                                            trxid,
-                                            sh_id
-                                        )
-                                        self.logging.debug(f"[Send] W2004Req | None | {sh_id} | {tid[-6:]} | {trxid[-6:]}")
-                                        notified_socket.sendall(struct.pack(">I", len(request_xml)) + request_xml)
-                                    elif self.cmd == "w2005":
-                                        request_xml = self.create_request_w2005_xml("JudgmentCompletionNotificationRequest",
-                                                                                    tid,
-                                                                                    trxid,
-                                                                                    sh_id)
-                                        self.logging.debug(f"[Send] W2005Req | None | {sh_id} | {tid[-6:]} | {trxid[-6:]}")
-                                        notified_socket.sendall(struct.pack(">I", len(request_xml)) + request_xml)
-                                self.cmd = ""
+                                        if current_schedule != scheduled_w2002:
+                                            break
+                                        sh_id = self._w2002_next_sh_id
+                                    self._send_rack_command(
+                                        notified_socket,
+                                        "w2002",
+                                        sh_id,
+                                    )
+                                    completion = None
+                                    with self.cmd_lock:
+                                        if self._w2002_schedule_snapshot == scheduled_w2002:
+                                            self._w2002_next_sh_id += 1
+                                            if self._w2002_next_sh_id > scheduled_w2002[2]:
+                                                self.cmd = ""
+                                                self.cmd_interval_sec = 0.0
+                                                self._w2002_schedule_snapshot = None
+                                                self._w2002_next_sh_id = None
+                                                self._w2002_next_send_at = None
+                                                completion = self._active_command_completion
+                                                self._active_command_completion = None
+                                                self._cycle_command_active = False
+                                            else:
+                                                self._w2002_next_send_at = (
+                                                    time.monotonic() + interval_sec
+                                                )
+                                    if completion is not None:
+                                        completion.set()
+                                    break
+
+                                with self.cmd_lock:
+                                    current_command = str(self.cmd or "").lower()
+                                    current_args = (
+                                        current_command,
+                                        int(self.cmd_start_idx),
+                                        int(self.cmd_end_idx),
+                                        int(self.cmd_step),
+                                        float(self.cmd_interval_sec or 0.0),
+                                    )
+                                    expected_args = (
+                                        command,
+                                        start_idx,
+                                        end_idx,
+                                        command_step,
+                                        interval_sec,
+                                    )
+                                    if not current_command or current_args != expected_args:
+                                        break
+                                for sh_id in range(
+                                    start_idx,
+                                    end_idx + 1,
+                                ):
+                                    self._send_rack_command(
+                                        notified_socket,
+                                        current_command,
+                                        sh_id,
+                                        command_step,
+                                    )
+                                with self.cmd_lock:
+                                    completion = None
+                                    if (
+                                        self.cmd == current_command
+                                        and self.cmd_start_idx == start_idx
+                                        and self.cmd_end_idx == end_idx
+                                        and self.cmd_step == command_step
+                                        and self.cmd_interval_sec == interval_sec
+                                    ):
+                                        self.cmd = ""
+                                        self.cmd_interval_sec = 0.0
+                                        completion = self._active_command_completion
+                                        self._active_command_completion = None
+                                        self._cycle_command_active = False
+                                if completion is not None:
+                                    completion.set()
+                                break
                             except Exception:
                                 self.logging.error(f"run failed\n{self.logger.get_slim_error_log()}")
                                 del self.clients[notified_socket]
@@ -1423,7 +1743,7 @@ if __name__ == "__main__":
             server_thread.start()
 
             # Create keyboard input handler thread
-            keyboard_thread = threading.Thread(target=server.handle_keyboard_input, daemon=True)
+            # keyboard_thread = threading.Thread(target=server.handle_keyboard_input, daemon=True)
             # keyboard_thread.start()
             # autotest_thread = threading.Thread(target=server.handle_autotest_script_simulation, daemon=True)
             # autotest_thread = threading.Thread(target=server.handle_autotest_script, daemon=True)

@@ -132,7 +132,7 @@ def cumulative_steps(steps: tuple[float, ...], updates: int, offset: int) -> flo
 
 
 def esp_values(second_index: int, pallet_number: int, cfg: Config) -> tuple[float, float, float, tuple[int, ...]]:
-    """Generate Step 1 values following core/simulation/ESPDevice.py."""
+    """Generate Step 1 values following core/simulation/MPD.py."""
     timestamp_seconds = cfg.timestamp_start_ns // NS_PER_SECOND + second_index
     cycle_number, second_in_cycle = divmod(
         timestamp_seconds + TAIPEI_UTC_OFFSET_SECONDS,

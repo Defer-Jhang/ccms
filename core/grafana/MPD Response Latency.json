@@ -1,0 +1,405 @@
+﻿{
+    "annotations":  {
+                        "list":  [
+                                     {
+                                         "builtIn":  1,
+                                         "datasource":  {
+                                                            "type":  "grafana",
+                                                            "uid":  "-- Grafana --"
+                                                        },
+                                         "enable":  true,
+                                         "hide":  true,
+                                         "iconColor":  "rgba(0, 211, 255, 1)",
+                                         "name":  "Annotations \u0026 Alerts",
+                                         "type":  "dashboard"
+                                     }
+                                 ]
+                    },
+    "description":  "MPD response latency samples from the perf measurement. Select Operation, Rack, Task, Pallet side, and Timeliness in order. Rack defaults to All. The time range is controlled by Grafana\u0027s time picker.",
+    "editable":  true,
+    "fiscalYearStartMonth":  0,
+    "graphTooltip":  1,
+    "id":  null,
+    "links":  [
+
+              ],
+    "panels":  [
+                   {
+                       "datasource":  {
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB}"
+                                      },
+                       "description":  "Maximum, P50, P95, and minimum MPD response latency for the selected Operation and dashboard time range. Statistics combine all racks, tasks, and pallet sides. P50/P95 use Flux exact_mean quantiles.",
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "decimals":  3,
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "unit":  "s"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  24,
+                                       "x":  0,
+                                       "y":  0
+                                   },
+                       "id":  2,
+                       "options":  {
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "justifyMode":  "center",
+                                       "orientation":  "auto",
+                                       "percentChangeColorMode":  "standard",
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "showPercentChange":  false,
+                                       "text":  {
+                                                    "valueSize":  80
+                                                },
+                                       "textMode":  "auto",
+                                       "wideLayout":  true
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB}"
+                                                          },
+                                           "query":  "data = from(bucket: \"${bucket}\")\n  |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |\u003e filter(fn: (r) =\u003e r._measurement == \"perf\" and r._field == \"data\" and r.item == \"MPDRspLatency\")\n  |\u003e filter(fn: (r) =\u003e r.operation == \"${operation}\")\n  |\u003e group(columns: [])\n\nmaximum = data\n  |\u003e max(column: \"_value\")\n  |\u003e map(fn: (r) =\u003e ({_time: now(), _value: r._value, _field: \"Maximum\"}))\n\np50 = data\n  |\u003e quantile(q: 0.50, method: \"exact_mean\")\n  |\u003e map(fn: (r) =\u003e ({_time: now(), _value: r._value, _field: \"P50\"}))\n\np95 = data\n  |\u003e quantile(q: 0.95, method: \"exact_mean\")\n  |\u003e map(fn: (r) =\u003e ({_time: now(), _value: r._value, _field: \"P95\"}))\n\nminimum = data\n  |\u003e min(column: \"_value\")\n  |\u003e map(fn: (r) =\u003e ({_time: now(), _value: r._value, _field: \"Minimum\"}))\n\nunion(tables: [maximum, p50, p95, minimum])\n  |\u003e group(columns: [\"_field\"])\n  |\u003e yield(name: \"MPD response latency summary\")",
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "MPD Response Latency Summary",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB}"
+                                      },
+                       "description":  "Each point is the observed Task response latency in seconds, measured from request_time to the corresponding timeL/timeR. Points are not averaged into time windows.",
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "Response time",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "points",
+                                                                           "fillOpacity":  0,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  2,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "always",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "decimals":  3,
+                                                            "fieldMinMax":  false,
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "min":  0,
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "unit":  "s"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  16,
+                                       "w":  24,
+                                       "x":  0,
+                                       "y":  4
+                                   },
+                       "id":  1,
+                       "maxDataPoints":  20000,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+                                                                    "mean",
+                                                                    "max"
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB}"
+                                                          },
+                                           "query":  "from(bucket: \"${bucket}\")\n  |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |\u003e filter(fn: (r) =\u003e r._measurement == \"perf\" and r._field == \"data\" and r.item == \"MPDRspLatency\")\n  |\u003e filter(fn: (r) =\u003e r.operation == \"${operation}\")\n  |\u003e filter(fn: (r) =\u003e r.storehouse_id =~ /^${storehouse_id:regex}$/)\n  |\u003e filter(fn: (r) =\u003e r.serialboard_id =~ /^${serialboard_id:regex}$/)\n  |\u003e filter(fn: (r) =\u003e r.pallet_position =~ /^${pallet_position:regex}$/)\n  |\u003e filter(fn: (r) =\u003e r.timeliness =~ /^${timeliness:regex}$/)\n  |\u003e map(fn: (r) =\u003e ({r with _field: \"R\" + r.storehouse_id + \" | \" + r.serialboard_id + \" | \" + r.pallet_position + \" | \" + r.timeliness}))\n  |\u003e keep(columns: [\"_time\", \"_value\", \"_field\"])\n  |\u003e group(columns: [\"_field\"])\n  |\u003e sort(columns: [\"_time\"])\n  |\u003e yield(name: \"MPD response latency\")",
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "MPD Response Latency",
+                       "type":  "timeseries"
+                   }
+               ],
+    "refresh":  "5s",
+    "schemaVersion":  39,
+    "tags":  [
+                 "MPD",
+                 "latency",
+                 "performance"
+             ],
+    "templating":  {
+                       "list":  [
+                                    {
+                                        "allowCustomValue":  false,
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  "StoreHouseMeasData",
+                                                        "value":  "StoreHouseMeasData"
+                                                    },
+                                        "hide":  2,
+                                        "includeAll":  false,
+                                        "label":  "Bucket",
+                                        "multi":  false,
+                                        "name":  "bucket",
+                                        "options":  [
+                                                        {
+                                                            "selected":  true,
+                                                            "text":  "StoreHouseMeasData",
+                                                            "value":  "StoreHouseMeasData"
+                                                        }
+                                                    ],
+                                        "query":  "StoreHouseMeasData",
+                                        "skipUrlSync":  false,
+                                        "type":  "custom"
+                                    },
+                                    {
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\",\n  tag: \"operation\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "hide":  0,
+                                        "includeAll":  false,
+                                        "label":  "Operation",
+                                        "multi":  false,
+                                        "name":  "operation",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\",\n  tag: \"operation\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  1,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  ".*",
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  "All",
+                                                        "value":  "$__all"
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\" and r.operation == \"${operation}\",\n  tag: \"storehouse_id\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "Rack ID",
+                                        "multi":  true,
+                                        "name":  "storehouse_id",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\" and r.operation == \"${operation}\",\n  tag: \"storehouse_id\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  1,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  ".*",
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\" and r.operation == \"${operation}\" and r.storehouse_id =~ /^${storehouse_id:regex}$/,\n  tag: \"serialboard_id\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "Task ID",
+                                        "multi":  true,
+                                        "name":  "serialboard_id",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\" and r.operation == \"${operation}\" and r.storehouse_id =~ /^${storehouse_id:regex}$/,\n  tag: \"serialboard_id\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  1,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  ".*",
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  "All",
+                                                        "value":  "$__all"
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\" and r.operation == \"${operation}\" and r.storehouse_id =~ /^${storehouse_id:regex}$/ and r.serialboard_id =~ /^${serialboard_id:regex}$/ ,\n  tag: \"pallet_position\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "Pallet Side",
+                                        "multi":  true,
+                                        "name":  "pallet_position",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\" and r.operation == \"${operation}\" and r.storehouse_id =~ /^${storehouse_id:regex}$/ and r.serialboard_id =~ /^${serialboard_id:regex}$/ ,\n  tag: \"pallet_position\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  1,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  ".*",
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  "All",
+                                                        "value":  "$__all"
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\" and r.operation == \"${operation}\" and r.storehouse_id =~ /^${storehouse_id:regex}$/ and r.serialboard_id =~ /^${serialboard_id:regex}$/ and r.pallet_position =~ /^${pallet_position:regex}$/ ,\n  tag: \"timeliness\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "Timeliness",
+                                        "multi":  true,
+                                        "name":  "timeliness",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\n\nschema.tagValues(\n  bucket: \"${bucket}\",\n  predicate: (r) =\u003e r._measurement == \"perf\" and r.item == \"MPDRspLatency\" and r.operation == \"${operation}\" and r.storehouse_id =~ /^${storehouse_id:regex}$/ and r.serialboard_id =~ /^${serialboard_id:regex}$/ and r.pallet_position =~ /^${pallet_position:regex}$/ ,\n  tag: \"timeliness\"\n)\n|\u003e sort(columns: [\"_value\"])\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  1,
+                                        "type":  "query"
+                                    }
+                                ]
+                   },
+    "time":  {
+                 "from":  "now-1h",
+                 "to":  "now"
+             },
+    "timepicker":  {
+                       "refresh_intervals":  [
+                                                 "5s",
+                                                 "10s",
+                                                 "30s",
+                                                 "1m",
+                                                 "5m",
+                                                 "15m",
+                                                 "30m",
+                                                 "1h",
+                                                 "2h",
+                                                 "1d"
+                                             ],
+                       "time_options":  [
+                                            "5m",
+                                            "15m",
+                                            "1h",
+                                            "6h",
+                                            "12h",
+                                            "24h",
+                                            "7d",
+                                            "30d"
+                                        ]
+                   },
+    "timezone":  "",
+    "title":  "MPD Response Latency",
+    "uid":  "mpd-rsp-latency",
+    "version":  4,
+    "weekStart":  "",
+    "__inputs":  [
+                     {
+                         "name":  "DS_INFLUXDB",
+                         "label":  "InfluxDB",
+                         "description":  "",
+                         "type":  "datasource",
+                         "pluginId":  "influxdb",
+                         "pluginName":  "InfluxDB"
+                     }
+                 ]
+}

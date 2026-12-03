@@ -19,7 +19,7 @@ class ESP_simulation:
         from balps.log_mgr import logging_api
 
         """
-        ESP Simulation
+        MPD Simulation
 
         Args:
             None
@@ -42,7 +42,37 @@ class ESP_simulation:
                 self.host = config_data["ccms_ip"]
                 self.port_start = 20001
                 self.port_end = 20168
-                self.inactive_ports = list(range(self.port_start, self.port_end + 1))
+                configured_exclusions = config_data.get("mpd_exclude_ids", [])
+                if not isinstance(configured_exclusions, list):
+                    self.logging.warning(
+                        "mpd_exclude_ids must be a list; ignoring configured exclusions"
+                    )
+                    configured_exclusions = []
+
+                self.excluded_device_ids = set()
+                for device_id in configured_exclusions:
+                    try:
+                        device_id = int(device_id)
+                    except (TypeError, ValueError):
+                        self.logging.warning(
+                            f"Ignoring invalid MPD exclusion: {device_id!r}"
+                        )
+                        continue
+
+                    if not 1 <= device_id <= self.port_end - self.port_start + 1:
+                        self.logging.warning(
+                            f"Ignoring MPD exclusion outside 1-168: {device_id}"
+                        )
+                        continue
+
+                    self.excluded_device_ids.add(device_id)
+
+                self.available_ports = [
+                    port
+                    for port in range(self.port_start, self.port_end + 1)
+                    if port - self.port_start + 1 not in self.excluded_device_ids
+                ]
+                self.inactive_ports = self.available_ports.copy()
                 self.active_ports = []
                 self.sockets = {}
                 self.voltage = {}
@@ -65,7 +95,7 @@ class ESP_simulation:
                 self.connect_threads = {}
                 self.connect_stop_event = threading.Event()
         except Exception:
-            self.logging.error(f"Esp initialization failed\n{self.logger.get_slim_error_log()}")
+            self.logging.error(f"MPD initialization failed\n{self.logger.get_slim_error_log()}")
 
     def try_connect(self, port):
         """
@@ -201,10 +231,10 @@ class ESP_simulation:
                     hb_req = json.dumps(hb_req).encode("utf-8")
                     self.sockets[port].settimeout(1)
                     self.sockets[port].sendall(struct.pack(">I", len(hb_req)) + hb_req)
-                    # self.logging.debug(f"ESP2CCMS heartbeat request [connected state] {port}")
+                    self.logging.debug(f"MPD Heartbeat Request {port}")
                     self.last_heartbeat_sent_time[port] = current_time
                 if current_time - self.last_heartbeat_timeout_time[port] >= 60:
-                    self.logging.error(f"ESP2CCMS heartbeat timeout [connected state] {port}")
+                    self.logging.error(f"MPD Heartbeat Timeout {port}")
                     sock = self.sockets.pop(port, None)
                     if sock is not None:
                         try:
@@ -694,8 +724,8 @@ class ESP_simulation:
                             "WarCnt": {"0": 0},
                         }
                         self.send_data(response_data, port, True)
-                    # Rest Simulation
-                    elif self.step[port] == 2:
+                    # Rest/End Simulation (Step 2 and Step 3 use the same data payload)
+                    elif self.step[port] in (2, 3):
                         if time.time() - self.last_send_time[port] > 3:
                             voltage_change = round(random.uniform(0.01, 0.02), 3)  # noqa: S311
                             self.voltage[port] = max(self.voltage[port] - voltage_change, 3.875)
@@ -792,10 +822,10 @@ class ESP_simulation:
                     if data.get("Msg")["0"] == "HeartbeatRequest":
                         hb_ack = {"Msg": {"0": "HeartbeatAck"}, "Tid": {"0": data.get("Tid")["0"]}}
                         self.send_data(hb_ack, port, False)
-                        # self.logging.debug(f"CCMS2MPD heartbeat request [connected state] {port}")
+                        # self.logging.debug(f"CCMS Heartbeat Request {port}")
                     elif data.get("Msg")["0"] == "HeartbeatAck":
                         self.last_heartbeat_timeout_time[port] = time.time()
-                        # self.logging.debug(f"CCMS2MPD heartbeat ack [connected state] {port}")
+                        # self.logging.debug(f"CCMS Heartbeat Ack {port}")
                     # Send Config Reply
                     elif data.get("Msg")["0"] == "Config":
                         # self.sockets[port].sendall(struct.pack(">I", len("heartbeat".encode())) + "heartbeat".encode())
@@ -873,6 +903,8 @@ class ESP_simulation:
                             "WarCnt": {"0": 0},
                         }
                         self.send_data(response_data, port, False)
+                        self.mode[port] = "Polling"
+                        self.step[port] = data.get("Step")["0"]
                         self.logging.info(f"{data.get('Msg')['0']} | {data.get('SerialBoardID')['0']} | Step_3")
             except TimeoutError:
                 pass
@@ -985,7 +1017,7 @@ class ESP_simulation:
             >>> esp_simulation_obj.run()
         """
         try:
-            ports = range(self.port_start, self.port_end + 1)
+            ports = self.available_ports
 
             for port in ports:
                 thread = threading.Thread(
@@ -998,7 +1030,8 @@ class ESP_simulation:
                 thread.start()
 
             self.logging.info(
-                f"Started {len(self.connect_threads)} persistent port workers"
+                f"Started {len(self.connect_threads)} persistent port workers; "
+                f"excluded MPD IDs: {sorted(self.excluded_device_ids)}"
             )
 
             for thread in self.connect_threads.values():
@@ -1006,7 +1039,7 @@ class ESP_simulation:
 
         except KeyboardInterrupt:
             self.connect_stop_event.set()
-            self.logging.info("Stopping ESP port workers")
+            self.logging.info("Stopping MPD port workers")
         except Exception:
             self.logging.error(f"Run failed\n{self.logger.get_slim_error_log()}")
 

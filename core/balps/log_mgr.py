@@ -28,7 +28,7 @@ class logging_api:
 
             if not self.logger.handlers:
                 log_formatter = logging.Formatter(
-                    fmt="%(asctime)s %(levelname)-7s %(message)s",
+                    fmt="%(asctime)s.%(msecs)03d %(levelname)-7s %(message)s",
                     datefmt="%Y-%m-%d %H:%M:%S",
                 )
 

@@ -20,7 +20,7 @@ class ESP_simulation:
         import balps.mssql_mgr
 
         """
-        ESP Simulation
+        MPD Simulation
 
         Args:
             None
@@ -77,7 +77,7 @@ class ESP_simulation:
                 self.mssql_obj.create_db_connect_pd()
 
         except Exception:
-            self.logging.error(f"Esp initialization failed\n{self.logger.get_slim_error_log()}")
+            self.logging.error(f"MPD initialization failed\n{self.logger.get_slim_error_log()}")
 
     def try_connect(self, port):
         """
@@ -215,10 +215,10 @@ class ESP_simulation:
                     hb_req = json.dumps(hb_req).encode("utf-8")
                     self.sockets[port].settimeout(1)
                     self.sockets[port].sendall(struct.pack(">I", len(hb_req)) + hb_req)
-                    # self.logging.debug(f"ESP2CCMS heartbeat request [connected state] {port}")
+                    # self.logging.debug(f"MPD2CCMS heartbeat request [connected state] {port}")
                     self.last_heartbeat_sent_time[port] = current_time
                 if current_time - self.last_heartbeat_timeout_time[port] >= 60:
-                    self.logging.error(f"ESP2CCMS heartbeat timeout [connected state] {port}")
+                    self.logging.error(f"MPD2CCMS heartbeat timeout [connected state] {port}")
                     sock = self.sockets.pop(port, None)
                     self.step1_curr_cnt.pop(port, None)
                     if sock is not None:
@@ -1026,7 +1026,7 @@ class ESP_simulation:
 
         except KeyboardInterrupt:
             self.connect_stop_event.set()
-            self.logging.info("Stopping ESP port workers")
+            self.logging.info("Stopping MPD port workers")
         except Exception:
             self.logging.error(f"Run failed\n{self.logger.get_slim_error_log()}")
 

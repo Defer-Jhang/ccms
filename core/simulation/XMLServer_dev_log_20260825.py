@@ -745,7 +745,7 @@ class XMLSocketServer:
             trx_id = root.find("./BODY/TRX_ID").text
             # storehouse_id = root.findtext(".//StoreHouseID")
             # if storehouse_id:
-            #     self.logging.info(f"{message_name} | shid: {storehouse_id}")
+            #     self.logging.info(f"{message_name} | shid: [R{storehouse_id}]")
 
             # self.logging.debug(f"{minidom.parseString(xml_string).toprettyxml(indent='    ')}")  # noqa: S318
             storehouse_id = root.findtext("./BODY/StoreHouseID")
@@ -781,7 +781,7 @@ class XMLSocketServer:
                 if message_name and message_name.strip()
                 else None
             )
-            self.logging.debug(f"{msg_code} | {return_code} | {storehouse_id} | {transaction_id[-6:]} | {trx_id[-6:]}")
+            self.logging.debug(f"{msg_code} | {return_code} | [R{storehouse_id}] | {transaction_id[-6:]} | {trx_id[-6:]}")
             
             request_xml = b""
             # Create and send reply
@@ -2551,7 +2551,7 @@ class XMLSocketServer:
             則固定使用傳入的 measurement
 
         注意：
-        - 這版不再依賴 espdevice.py 的 active port JSON
+        - 這版不再依賴 MPD.py 的 active port JSON
         - 只依賴：
             a. self.auto_w2003_pending（由 w2002 成功後建立）
             b. 經過時間

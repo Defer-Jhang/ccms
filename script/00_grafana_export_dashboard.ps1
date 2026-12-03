@@ -2,7 +2,7 @@
     # Use root for dashboards directly under Grafana's root folder.
     # A named folder exports only dashboards directly in that folder;
     # dashboards in child folders are excluded.
-    [string]$FolderName = "Root"
+    [string]$FolderName = "Main"
 )
 
 $ErrorActionPreference = "Stop"

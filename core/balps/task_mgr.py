@@ -21,7 +21,7 @@ Task Manager
 
 
 class TaskManager:
-    def __init__(self, host):
+    def __init__(self, host, force_replace_duplicate_task=False):
         from .mssql_mgr import mssql_api
         from .influxdb_mgr import influxdb_api
         from .log_mgr import logging_api
@@ -38,6 +38,13 @@ class TaskManager:
         Example:
             >>> task_obj = TaskManager()
         """
+        if isinstance(force_replace_duplicate_task, str):
+            force_replace_duplicate_task = (
+                force_replace_duplicate_task.strip().lower()
+                in {"1", "true", "yes", "on"}
+            )
+        self.force_replace_duplicate_task = bool(force_replace_duplicate_task)
+        self._task_lifecycle_lock = threading.RLock()
         try:
             self.logger = logging_api(filename=os.path.join("logs", f"{os.path.splitext(os.path.basename(sys.argv[0]))[0]}"), backup_count=7)
             self.logging = self.logger.get_logger()  # Create influxdb and mssql object
@@ -126,6 +133,11 @@ class TaskManager:
             return pd.DataFrame()
 
     def run_task(self, task):
+        """Run a task while holding the lifecycle lock."""
+        with self._task_lifecycle_lock:
+            self._run_task_locked(task)
+
+    def _run_task_locked(self, task):
         """
         Run tasks for list
 
@@ -140,6 +152,15 @@ class TaskManager:
             >>> task_obj.run_task(task)
         """
         try:
+            if (
+                getattr(self, "force_replace_duplicate_task", False)
+                and not self._is_task_startable(task)
+            ):
+                self.logging.info(
+                    f"Skip deleted or already active Task [{task['task_name']}]"
+                )
+                return
+
             args = shlex.split(
                 task["launch_command"],
                 posix=False,
@@ -172,6 +193,7 @@ class TaskManager:
             last_exec_time = datetime.now()
             task_uuid = task["task_uuid"]
             task_name = task["task_name"]
+            sh_id = task["sh_id"]
 
             # Update the Task Status to Active
             self.update_task_active(
@@ -183,21 +205,48 @@ class TaskManager:
 
             self.influxdb_obj.write_log_influxdb(
                 "INFO",
-                f"Run Task {task_name.rstrip()} | PID {pid}",
+                f"Run Task [R{sh_id}] [{task_name.rstrip()}] | PID {pid}",
                 task_name,
             )
 
             self.logging.info(
-                f"Run Task {task_name.rstrip()} | PID {pid}"
+                f"Run Task [R{sh_id}] [{task_name.rstrip()}] | PID {pid}"
             )
 
         except Exception:
             self.influxdb_obj.write_log_influxdb(
                 "ERROR",
-                f"run_task failed [{task['task_name']}]\n"
+                f"run_task failed [R{sh_id}] [{task['task_name']}]\n"
                 f"{self.logger.get_slim_error_log()}",
                 "system",
             )
+
+    def _is_task_startable(self, task):
+        """Recheck a queued Task before launching its process.
+
+        A TaskManager scan can fetch an inactive row just before W2002 marks
+        that row for deletion.  Rechecking here prevents that stale snapshot
+        from launching the old task after replacement has started.
+        """
+        task_uuid = str(task.get("task_uuid", "")).strip()
+        if not task_uuid:
+            return False
+
+        escaped_uuid = task_uuid.replace("'", "''")
+        query = f"""
+            SELECT is_delete, active
+            FROM [BALPS].[dbo].[Task]
+            WHERE task_uuid = '{escaped_uuid}'
+        """  # noqa: S608
+        result = self.mssql_obj.query_db_pd(query)
+        if result is None or result.empty:
+            return False
+
+        row = result.iloc[0]
+        try:
+            return int(row.get("is_delete", 1)) == 0 and int(row.get("active", 1)) == 0
+        except (TypeError, ValueError):
+            return False
 
     # def run_task(self, task):
     #     """
@@ -308,44 +357,16 @@ class TaskManager:
             shid: StoreHouseID
 
         Returns:
-            bool: True if neither task exists; otherwise, False.
+            bool: True if either task already exists; otherwise, False.
 
         Example:
             >>> client = xml_socket_api("127.0.0.1", 12345)
             >>> client.check_task_exists(left_sbid, right_sbid, shid)
         """
         try:
-            query = f"""
-            SELECT DISTINCT task_name
-            FROM [BALPS].[dbo].[Task]
-            WHERE is_delete = 0
-            AND task_name IN ('{left_sbid}', '{right_sbid}')
-            """  # noqa: S608
-
-            result_df = self.mssql_obj.query_db_pd(query)
-
-            existing_tasks = {
-                str(task_name).rstrip()
-                for task_name in result_df["task_name"].tolist()
-            }
-
-            existing_left_sbid = (
-                str(left_sbid).rstrip()
-                if str(left_sbid).rstrip() in existing_tasks
-                else None
+            existing_sbids = self.get_existing_task_names(
+                [left_sbid, right_sbid]
             )
-
-            existing_right_sbid = (
-                str(right_sbid).rstrip()
-                if str(right_sbid).rstrip() in existing_tasks
-                else None
-            )
-
-            existing_sbids = [
-                sbid
-                for sbid in (existing_left_sbid, existing_right_sbid)
-                if sbid is not None
-            ]
 
             # Either left_sbid or right_sbid already exists.
             if existing_sbids:
@@ -359,13 +380,253 @@ class TaskManager:
                     "system",
                 )
 
-            if existing_left_sbid or existing_right_sbid:
-                return True
-            else:
-                return False
+            return bool(existing_sbids)
         except Exception as ex:
             self.influxdb_obj.write_log_influxdb("ERROR", f"check_task_exists failed\n{self.logger.get_slim_error_log()}", shid)
             raise ex
+
+    @staticmethod
+    def _task_names_sql(task_names):
+        """Build a quoted SQL IN-list from normalized Task names."""
+        normalized_names = []
+        for task_name in task_names:
+            value = str(task_name).strip()
+            if value and value not in normalized_names:
+                normalized_names.append(value)
+        return normalized_names, ", ".join(
+            "'" + value.replace("'", "''") + "'"
+            for value in normalized_names
+        )
+
+    def get_existing_task_names(self, task_names):
+        """Return active (not deleted) Task names matching the input list."""
+        normalized_names, names_sql = self._task_names_sql(task_names)
+        if not normalized_names:
+            return []
+
+        query = f"""
+            SELECT DISTINCT task_name
+            FROM [BALPS].[dbo].[Task]
+            WHERE is_delete = 0
+              AND task_name IN ({names_sql})
+        """  # noqa: S608
+        result_df = self.mssql_obj.query_db_pd(query)
+        if result_df is None or result_df.empty or "task_name" not in result_df:
+            return []
+
+        existing_names = {
+            str(task_name).strip()
+            for task_name in result_df["task_name"].tolist()
+        }
+        return [
+            task_name
+            for task_name in normalized_names
+            if task_name in existing_names
+        ]
+
+    @staticmethod
+    def _is_process_running_silently(pid):
+        """Check a Task PID without logging expected process-exit errors."""
+        try:
+            if pid is None or pd.isna(pid):
+                return False
+        except (TypeError, ValueError):
+            return False
+
+        try:
+            pid_value = int(pid)
+        except (TypeError, ValueError, OverflowError):
+            return False
+
+        if pid_value <= 0:
+            return False
+
+        try:
+            process = psutil.Process(pid_value)
+            return (
+                process.is_running()
+                and process.status() != psutil.STATUS_ZOMBIE
+            )
+        except psutil.AccessDenied:
+            # Treat an inaccessible process as alive. Starting a replacement
+            # while its socket/child process may still exist is unsafe.
+            return True
+        except (psutil.NoSuchProcess, psutil.ZombieProcess):
+            return False
+
+    def _get_duplicate_task_states(self, task_names_sql):
+        """Read DB state and PID for every historical row with these names."""
+        query = f"""
+            SELECT task_uuid, task_name, pid, active, is_delete
+            FROM [BALPS].[dbo].[Task]
+            WHERE task_name IN ({task_names_sql})
+        """  # noqa: S608
+        return self.mssql_obj.query_db_pd(query)
+
+    @staticmethod
+    def _kill_task_process_tree(pid, task_name):
+        """Force-kill a FlowControl process and its descendants without waiting."""
+        try:
+            pid_value = int(pid)
+        except (TypeError, ValueError, OverflowError):
+            return False
+        if pid_value <= 0:
+            return False
+
+        try:
+            parent = psutil.Process(pid_value)
+            command = parent.cmdline()
+        except (psutil.NoSuchProcess, psutil.ZombieProcess):
+            return True
+        except psutil.AccessDenied:
+            return False
+
+        # Avoid killing an unrelated process if a stale Task PID has been reused.
+        try:
+            sbid_index = next(
+                index
+                for index, argument in enumerate(command)
+                if argument in {"-sbid", "--serialboard_id"}
+            )
+        except StopIteration:
+            # The database PID is stale or has been reused by another process.
+            return True
+        if (
+            sbid_index + 1 >= len(command)
+            or str(command[sbid_index + 1]).strip() != str(task_name).strip()
+        ):
+            return True
+
+        try:
+            children = parent.children(recursive=True)
+        except (psutil.NoSuchProcess, psutil.ZombieProcess):
+            children = []
+        except psutil.AccessDenied:
+            return False
+
+        # Kill descendants first so they cannot outlive the FlowControl task.
+        for process in [*reversed(children), parent]:
+            try:
+                process.kill()
+            except (psutil.NoSuchProcess, psutil.ZombieProcess):
+                continue
+            except psutil.AccessDenied:
+                return False
+        return True
+
+    def replace_duplicate_tasks(self, task_names, wait_timeout=10.0):
+        """Mark duplicate Tasks deleted, then immediately kill their processes."""
+        with self._task_lifecycle_lock:
+            return self._replace_duplicate_tasks_locked(task_names)
+
+    def _replace_duplicate_tasks_locked(self, task_names):
+        normalized_names, names_sql = self._task_names_sql(task_names)
+        if not normalized_names:
+            return True
+
+        existing_names = self.get_existing_task_names(normalized_names)
+        if not existing_names:
+            return True
+
+        task_states = self._get_duplicate_task_states(names_sql)
+        if task_states is None:
+            self.influxdb_obj.write_log_influxdb(
+                "ERROR",
+                f"Unable to read duplicate Tasks before replacement [{', '.join(existing_names)}]",
+                "system",
+            )
+            return False
+
+        existing_name_set = set(existing_names)
+        process_rows = []
+        if not task_states.empty:
+            for row in task_states.to_dict(orient="records"):
+                if str(row.get("task_name", "")).strip() not in existing_name_set:
+                    continue
+                try:
+                    is_deleted = int(row.get("is_delete", 1)) == 1
+                except (TypeError, ValueError):
+                    is_deleted = True
+                try:
+                    is_active = int(row.get("active", 0)) == 1
+                except (TypeError, ValueError):
+                    is_active = True
+                if not is_deleted or is_active:
+                    process_rows.append(row)
+
+        # delete_task commits each update. Verify is_delete in the database
+        # before issuing any process kill.
+        for task_name in existing_names:
+            self.delete_task(task_name)
+
+        confirmed_states = self._get_duplicate_task_states(names_sql)
+        if confirmed_states is None:
+            self.influxdb_obj.write_log_influxdb(
+                "ERROR",
+                f"Unable to verify duplicate Task deletion [{', '.join(existing_names)}]",
+                "system",
+            )
+            return False
+
+        if not confirmed_states.empty:
+            for row in confirmed_states.to_dict(orient="records"):
+                if str(row.get("task_name", "")).strip() not in existing_name_set:
+                    continue
+                try:
+                    is_deleted = int(row.get("is_delete", 0)) == 1
+                except (TypeError, ValueError):
+                    is_deleted = False
+                if not is_deleted:
+                    self.influxdb_obj.write_log_influxdb(
+                        "ERROR",
+                        f"Duplicate Task was not marked is_delete=1 [{row.get('task_name', '')}]",
+                        "system",
+                    )
+                    return False
+
+        killed_pids = set()
+        for row in process_rows:
+            task_name = str(row.get("task_name", "")).strip()
+            pid = row.get("pid")
+            try:
+                is_active = int(row.get("active", 0)) == 1
+            except (TypeError, ValueError):
+                is_active = True
+
+            try:
+                pid_value = int(pid)
+            except (TypeError, ValueError, OverflowError):
+                pid_value = 0
+            if pid is None or pd.isna(pid) or pid_value <= 0:
+                if is_active:
+                    self.influxdb_obj.write_log_influxdb(
+                        "ERROR",
+                        f"Cannot kill active duplicate Task without a valid PID [{task_name}]",
+                        "system",
+                    )
+                    return False
+                continue
+
+            if pid_value not in killed_pids:
+                if not self._kill_task_process_tree(pid_value, task_name):
+                    self.influxdb_obj.write_log_influxdb(
+                        "ERROR",
+                        f"Failed to kill duplicate Task process [{task_name}] | PID {pid_value}",
+                        "system",
+                    )
+                    return False
+                killed_pids.add(pid_value)
+
+            task_uuid = row.get("task_uuid")
+            if task_uuid:
+                self.update_task_inactive(task_uuid, task_name)
+
+        self.influxdb_obj.write_log_influxdb(
+            "INFO",
+            f"Duplicate Tasks marked deleted and killed [{', '.join(existing_names)}]",
+            "system",
+        )
+        return True
 
     def create_task(self, left_pallet, right_pallet, left_sbid, right_sbid, shid, left_pbid, right_pbid):
         """
@@ -392,6 +653,7 @@ class TaskManager:
                 [
                     {
                         "datetime": datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f"),
+                        "sh_id": shid,
                         "task_name": left_sbid,
                         "task_uuid": str(uuid.uuid4()).replace("-", "").upper(),
                         "description": f"measurement serialboard {left_sbid}",
@@ -405,6 +667,7 @@ class TaskManager:
                     },
                     {
                         "datetime": datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f"),
+                        "sh_id": shid,
                         "task_name": right_sbid,
                         "task_uuid": str(uuid.uuid4()).replace("-", "").upper(),
                         "description": f"measurement serialboard {right_sbid}",
@@ -439,12 +702,19 @@ class TaskManager:
             >>> client.update_task_step(sbid_list)
         """
         try:
-            sql_cmd = text(f"""
+            sql_cmd = text("""
                 UPDATE task
-                SET is_delete = '1'
-                WHERE is_delete = '0' AND task_name = '{sb_id}';
-            """)  # noqa: S608
-            self.mssql_obj.update_db_pd(sql_cmd, None)
+                SET is_delete = :is_delete
+                WHERE is_delete = :not_deleted AND task_name = :task_name;
+            """)
+            self.mssql_obj.update_db_pd(
+                sql_cmd,
+                {
+                    "is_delete": 1,
+                    "not_deleted": 0,
+                    "task_name": sb_id,
+                },
+            )
             self.influxdb_obj.write_log_influxdb("INFO", f"Delete Task {sb_id}", sb_id)
         except Exception:
             self.influxdb_obj.write_log_influxdb("ERROR", f"delete_task failed\n{self.logger.get_slim_error_log()}", sb_id)
@@ -547,8 +817,9 @@ class TaskManager:
                     for _, task in tasks.iterrows():
                         try:
                             current_time = datetime.now()
+                            elapsed_seconds = max(0, (current_time - task["last_exec_time"]).total_seconds())
                             # The task has exceeded its survival time
-                            if (current_time - task["last_exec_time"]).seconds / self.ttl_unit > task["ttl"]:
+                            if elapsed_seconds / self.ttl_unit > task["ttl"]:
                                 self.influxdb_obj.write_log_influxdb("INFO", f"Remove Task [{task['task_name']}]", task["task_name"])
                                 self.logging.info(f"Remove Task [{task['task_name']}]")
                                 # Check task alive task is running
@@ -576,6 +847,19 @@ class TaskManager:
                             self.logging.info(f"Remove Task [{task['task_name']} PID: {task["pid"]}]")
                             self.update_task_inactive(task["task_uuid"], task["task_name"])
                             parent = psutil.Process(task["pid"])
+
+                            # FlowControl marks the Task for deletion and
+                            # performs a graceful DB/client shutdown itself.
+                            # Give it a short window to release InfluxDB's
+                            # ApiClient before forcing process termination;
+                            # otherwise ApiClient.__del__ can run during
+                            # interpreter teardown and raise a NoneType error.
+                            try:
+                                parent.wait(timeout=1.0)
+                                continue
+                            except psutil.TimeoutExpired:
+                                pass
+
                             children = parent.children(recursive=True)
                             # Terminate child process
                             for child in children:

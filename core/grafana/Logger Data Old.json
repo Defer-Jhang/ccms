@@ -75,7 +75,7 @@
                                                               "type":  "influxdb",
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
-                                           "query":  "data =\r\n  from(bucket: \"${bucket}\")\r\n    |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n    |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"xml_msg\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"message\")\r\n    |\u003e filter(fn: (r) =\u003e \"${xml_msg_level}\" == \"All\" or r[\"level\"] == \"${xml_msg_level}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${xml_msg_serialboard_id}\" == \"All\" or r[\"serialboard_id\"] == \"${xml_msg_serialboard_id}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${message_filter}\" == \"\" or r._value =~ /(?i)${message_filter}/)\r\n    |\u003e sort(columns: [\"_time\"], desc: true)\r\ndata",
+                                           "query":  "data =\r\n  from(bucket: \"${bucket}\")\r\n    |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n    |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"xml_msg\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"message\")\r\n    |\u003e filter(fn: (r) =\u003e \"${xml_msg_level}\" == \"All\" or r[\"level\"] == \"${xml_msg_level}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${xml_msg_serialboard_id}\" == \"All\" or r[\"serialboard_id\"] == \"${xml_msg_serialboard_id}\")\r\n    |\u003e sort(columns: [\"_time\"], desc: true)\r\n    |\u003e limit(n: 50)\r\ndata",
                                            "refId":  "A"
                                        }
                                    ],
@@ -113,7 +113,7 @@
                                                               "type":  "influxdb",
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
-                                           "query":  "data =\r\n  from(bucket: \"${bucket}\")\r\n    |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n    |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"logs\")\r\n    |\u003e filter(fn: (r) =\u003e \"${log_level}\" == \"All\" or r[\"level\"] == \"${log_level}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${log_serialboard_id}\" == \"All\" or r[\"serialboard_id\"] == \"${log_serialboard_id}\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"message\")\r\n    |\u003e filter(fn: (r) =\u003e \"${message_filter}\" == \"\" or r._value =~ /(?i)${message_filter}/)\r\n    |\u003e sort(columns: [\"_time\"], desc: true)\r\n\r\ndata\r\n",
+                                           "query":  "data =\r\n  from(bucket: \"${bucket}\")\r\n    |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n    |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"logs\")\r\n    |\u003e filter(fn: (r) =\u003e \"${log_level}\" == \"All\" or r[\"level\"] == \"${log_level}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${log_serialboard_id}\" == \"All\" or r[\"serialboard_id\"] == \"${log_serialboard_id}\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"message\")\r\n    |\u003e sort(columns: [\"_time\"], desc: true)\r\n    |\u003e limit(n: 50)\r\ndata",
                                            "refId":  "A"
                                        }
                                    ],
@@ -167,7 +167,7 @@
                                                               "type":  "influxdb",
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
-                                           "query":  "data =\r\n  from(bucket: \"${bucket}\")\r\n    |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n    |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"json_msg\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"message\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"type\"] == \"request\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_json_serialboard_id}\" == \"All\" or r[\"serialboard_id\"] == \"${msg_json_serialboard_id}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_json_level}\" == \"All\" or r[\"level\"] == \"${msg_json_level}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_request_name}\" == \"All\" or r[\"request_name\"] == \"${msg_request_name}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${message_filter}\" == \"\" or r._value =~ /(?i)${message_filter}/)\r\n    |\u003e sort(columns: [\"_time\"], desc: true)\r\ndata",
+                                           "query":  "data =\r\n  from(bucket: \"${bucket}\")\r\n    |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n    |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"json_msg\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"message\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"type\"] == \"request\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_json_serialboard_id}\" == \"All\" or r[\"serialboard_id\"] == \"${msg_json_serialboard_id}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_json_level}\" == \"All\" or r[\"level\"] == \"${msg_json_level}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_request_name}\" == \"All\" or r[\"request_name\"] == \"${msg_request_name}\")\r\n    |\u003e sort(columns: [\"_time\"], desc: true)\r\n    |\u003e limit(n: 50)\r\ndata",
                                            "refId":  "A"
                                        }
                                    ],
@@ -205,7 +205,7 @@
                                                               "type":  "influxdb",
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
-                                           "query":  "data =\r\n  from(bucket: \"${bucket}\")\r\n    |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n    |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"json_msg\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"type\"] == \"db\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"message\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_json_serialboard_id}\" == \"All\" or r[\"serialboard_id\"] == \"${msg_json_serialboard_id}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_json_level}\" == \"All\" or r[\"level\"] == \"${msg_json_level}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_request_name}\" == \"All\" or r[\"request_name\"] == \"${msg_request_name}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${message_filter}\" == \"\" or r._value =~ /(?i)${message_filter}/)\r\n    |\u003e sort(columns: [\"_time\"], desc: true)\r\ndata",
+                                           "query":  "data =\r\n  from(bucket: \"${bucket}\")\r\n    |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n    |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"json_msg\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"type\"] == \"db\")\r\n    |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"message\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_json_serialboard_id}\" == \"All\" or r[\"serialboard_id\"] == \"${msg_json_serialboard_id}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_json_level}\" == \"All\" or r[\"level\"] == \"${msg_json_level}\")\r\n    |\u003e filter(fn: (r) =\u003e \"${msg_request_name}\" == \"All\" or r[\"request_name\"] == \"${msg_request_name}\")\r\n    |\u003e sort(columns: [\"_time\"], desc: true)\r\n    |\u003e limit(n: 50)\r\ndata",
                                            "refId":  "A"
                                        }
                                    ],
@@ -463,26 +463,6 @@
                                         "query":  "192.168.127.100",
                                         "skipUrlSync":  false,
                                         "type":  "textbox"
-                                    },
-                                    {
-                                        "current":  {
-                                                        "selected":  false,
-                                                        "text":  "",
-                                                        "value":  ""
-                                                    },
-                                        "hide":  0,
-                                        "label":  "MessageFilter",
-                                        "name":  "message_filter",
-                                        "options":  [
-                                                        {
-                                                            "selected":  true,
-                                                            "text":  "",
-                                                            "value":  ""
-                                                        }
-                                                    ],
-                                        "query":  "",
-                                        "skipUrlSync":  false,
-                                        "type":  "textbox"
                                     }
                                 ]
                    },
@@ -508,8 +488,8 @@
                                              ]
                    },
     "timezone":  "",
-    "title":  "Logger Data (unlimit)",
-    "uid":  "MlhbXPTCA1",
+    "title":  "Logger Data Old",
+    "uid":  "kfhYWOwoR6",
     "version":  1,
     "weekStart":  ""
 }

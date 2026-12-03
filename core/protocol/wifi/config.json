@@ -54,7 +54,11 @@
                         "wire_voltage_2",
                         "wire_voltage_3",
                         "wire_voltage_4",
-                        "wire_voltage_5"
+                        "wire_voltage_5",
+                        "error_value",
+                        "error_value_curr",
+                        "status",
+                        "rssi"
                     ]
                     
                 }

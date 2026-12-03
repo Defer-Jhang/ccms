@@ -8,3 +8,5 @@ docs/*
 *.bat
 bin/*
 logs/*
+CCMS Deploy/*
+artifacts/*

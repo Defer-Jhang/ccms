@@ -1,9 +1,9 @@
 """Offline CCMS function tests.
 
-The production topology is XMLServer -> CCMS -> ESPDevice. These tests keep
+The production topology is XMLServer -> CCMS -> MPD. These tests keep
 the CCMS parsers, cache/aggregation logic and XML simulators in the loop while
 using deterministic in-memory inputs. They run without SQL Server, Redis,
-InfluxDB or a live ESP process.
+InfluxDB or a live MPD process.
 """
 
 from __future__ import annotations
@@ -144,7 +144,7 @@ def materialize_cycle(
     seen_serials: set[str] = set()
     for storehouse_id, sides in assignments.items():
         if set(sides) != {"L", "R"}:
-            raise ValueError(f"Storehouse {storehouse_id} must have L and R")
+            raise ValueError(f"Storehouse [R{storehouse_id}] must have L and R")
         for side in ("L", "R"):
             serial = sides[side]
             if serial not in inventory:
@@ -603,7 +603,7 @@ class CCMSFixtureTest(unittest.TestCase):
     def test_w1001_alarm_report_is_driven_by_esp_return_code(self):
         aggregator = self.new_aggregator()
         timeline = []
-        # ESP reports NG for 30 seconds, then reports the second temperature
+        # MPD reports NG for 30 seconds, then reports the second temperature
         # level as Water. CCMS must use ReturnCode; Temp alone cannot upgrade.
         for second in range(31):
             is_water = second == 30
@@ -750,7 +750,7 @@ class CCMSFixtureTest(unittest.TestCase):
     def test_unknown_message_mapping_is_not_silently_routed(self):
         fixture = cache_api(self.influx)
         self.assertEqual("", fixture.map_message_to_operation("UnknownMessage"))
-        self.assertFalse(fixture.handle_esp_data("{}", rack_id="1", message_name="UnknownMessage"))
+        self.assertFalse(fixture.handle_mpd_data("{}", rack_id="1", message_name="UnknownMessage"))
 
     def test_w2004_stale_w3001_status_becomes_no_response(self):
         fixture = cache_api(self.influx)

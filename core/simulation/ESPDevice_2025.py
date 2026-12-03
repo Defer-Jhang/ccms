@@ -19,7 +19,7 @@ class ESP_simulation:
         from balps.log_mgr import logging_api
 
         """
-        ESP Simulation
+        MPD Simulation
 
         Args:
             None
@@ -66,7 +66,7 @@ class ESP_simulation:
                 self.connect_stop_event = threading.Event()
                 self.connection_lock = threading.Lock()
         except Exception:
-            self.logging.error(f"Esp initialization failed\n{self.logger.get_slim_error_log()}")
+            self.logging.error(f"MPD initialization failed\n{self.logger.get_slim_error_log()}")
 
     def try_connect(self, port):
         """
@@ -177,10 +177,10 @@ class ESP_simulation:
                         hb_req = json.dumps(hb_req).encode("utf-8")
                         self.sockets[port].settimeout(1)
                         self.sockets[port].sendall(struct.pack(">I", len(hb_req)) + hb_req)
-                        # self.logging.debug(f"ESP2CCMS heartbeat request [connected state] {port}")
+                        # self.logging.debug(f"MPD2CCMS heartbeat request [connected state] {port}")
                         self.last_heartbeat_sent_time[port] = current_time
                     if current_time - self.last_heartbeat_timeout_time[port] >= 20:
-                        self.logging.error(f"ESP2CCMS heartbeat timeout [connected state] {port}")
+                        self.logging.error(f"MPD2CCMS heartbeat timeout [connected state] {port}")
                         self.sockets[port].close()
                         continue
 

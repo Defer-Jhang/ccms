@@ -1,0 +1,591 @@
+﻿{
+    "__inputs":  [
+
+                 ],
+    "annotations":  {
+                        "list":  [
+                                     {
+                                         "builtIn":  1,
+                                         "datasource":  {
+                                                            "type":  "grafana",
+                                                            "uid":  "-- Grafana --"
+                                                        },
+                                         "enable":  true,
+                                         "hide":  true,
+                                         "iconColor":  "rgba(0, 211, 255, 1)",
+                                         "name":  "Annotations \u0026 Alerts",
+                                         "type":  "dashboard"
+                                     }
+                                 ]
+                    },
+    "editable":  true,
+    "fiscalYearStartMonth":  0,
+    "graphTooltip":  0,
+    "id":  null,
+    "links":  [
+
+              ],
+    "panels":  [
+                   {
+                       "gridPos":  {
+                                       "h":  1,
+                                       "w":  24,
+                                       "x":  0,
+                                       "y":  0
+                                   },
+                       "id":  37,
+                       "title":  "XML",
+                       "type":  "row"
+                   },
+                   {
+                       "datasource":  {
+                                          "default":  false,
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB_VER1}"
+                                      },
+                       "description":  "",
+                       "gridPos":  {
+                                       "h":  13,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  1
+                                   },
+                       "id":  34,
+                       "options":  {
+                                       "dedupStrategy":  "none",
+                                       "enableInfiniteScrolling":  false,
+                                       "enableLogDetails":  false,
+                                       "prettifyLogMessage":  false,
+                                       "showCommonLabels":  false,
+                                       "showLabels":  true,
+                                       "showTime":  true,
+                                       "sortOrder":  "Descending",
+                                       "wrapLogMessage":  true
+                                   },
+                       "pluginVersion":  "12.0.1+security-01",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB_VER1}"
+                                                          },
+                                           "hide":  true,
+                                           "query":  "\r\nimport \"strings\"\r\n\r\n// Prepare case-insensitive search text.\r\nsearchText = ${message_filter:doublequote}\r\nsearchLower = strings.toLower(v: searchText)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"xml_msg\" and\r\n            r[\"_field\"] == \"message\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${xml_msg_level}\" == \"All\" or\r\n            r[\"level\"] == \"${xml_msg_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${xml_msg_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${xml_msg_serialboard_id}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            searchText == \"\" or\r\n            strings.containsStr(\r\n                v: strings.toLower(v: r._value),\r\n                substr: searchLower\r\n            )\r\n        )\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(columns: [\"_time\"], desc: true)\r\n        |\u003e limit(n: 500)\r\n\r\ndata\r\n",
+                                           "refId":  "A"
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB_VER1}"
+                                                          },
+                                           "hide":  false,
+                                           "query":  "import \"strings\"\r\n\r\n// Prepare case-insensitive search text.\r\nsearchText = ${message_filter:doublequote}\r\nsearchLower = strings.toLower(v: searchText)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"xml_msg\" and\r\n            r[\"_field\"] == \"message\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${xml_msg_level}\" == \"All\" or\r\n            r[\"level\"] == \"${xml_msg_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${xml_msg_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${xml_msg_serialboard_id}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            searchText == \"\" or\r\n            strings.containsStr(\r\n                v: strings.toLower(v: r._value),\r\n                substr: searchLower\r\n            )\r\n        )\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(columns: [\"_time\"], desc: true)\r\n        |\u003e limit(n: 500)\r\n        |\u003e rename(columns: {\r\n            _time: \"Time\",\r\n            _value: \"Line\"\r\n        })\r\n        |\u003e keep(columns: [\r\n            \"Time\",\r\n            \"Line\",\r\n            \"level\",\r\n            \"serialboard_id\",\r\n            \"storehouse_id\"\r\n        ])\r\n\r\ndata",
+                                           "refId":  "B"
+                                       }
+                                   ],
+                       "title":  "XML COMMAND",
+                       "type":  "logs"
+                   },
+                   {
+                       "datasource":  {
+                                          "default":  false,
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB_VER1}"
+                                      },
+                       "description":  "",
+                       "gridPos":  {
+                                       "h":  13,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  1
+                                   },
+                       "id":  32,
+                       "options":  {
+                                       "dedupStrategy":  "none",
+                                       "enableInfiniteScrolling":  false,
+                                       "enableLogDetails":  false,
+                                       "prettifyLogMessage":  false,
+                                       "showCommonLabels":  false,
+                                       "showLabels":  true,
+                                       "showTime":  true,
+                                       "sortOrder":  "Descending",
+                                       "wrapLogMessage":  true
+                                   },
+                       "pluginVersion":  "12.0.1+security-01",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB_VER1}"
+                                                          },
+                                           "hide":  true,
+                                           "query":  "import \"array\"\r\nimport \"regexp\"\r\nimport \"strings\"\r\n\r\n// Prepare case-insensitive search text.\r\nsearchText = ${message_filter:doublequote}\r\nsearchLower = strings.toLower(v: searchText)\r\n\r\n// Exclusion terms can be separated by \"|\" or \",\".\r\n// Example: [SendMPD]|Heartbeat,debug\r\nexcludeText = ${message_exclude:doublequote}\r\n\r\nexcludeTerms =\r\n    strings.split(\r\n        v: strings.replaceAll(v: excludeText, t: \"|\", u: \",\"),\r\n        t: \",\"\r\n    )\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            strings.toLower(v: strings.trimSpace(v: x))\r\n        )\r\n        |\u003e array.filter(fn: (x) =\u003e x != \"\")\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            regexp.quoteMeta(v: x)\r\n        )\r\n\r\n// \"a^\" is a valid pattern that matches no text, used when there are no terms.\r\nexcludePatternText =\r\n    if length(arr: excludeTerms) == 0 then\r\n        \"a^\"\r\n    else\r\n        strings.joinStr(arr: excludeTerms, v: \"|\")\r\n\r\nexcludePattern = regexp.compile(v: excludePatternText)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"logs\" and\r\n            r[\"_field\"] == \"message\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${log_level}\" == \"All\" or\r\n            r[\"level\"] == \"${log_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${log_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${log_serialboard_id}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            searchText == \"\" or\r\n            strings.containsStr(\r\n                v: strings.toLower(v: r._value),\r\n                substr: searchLower\r\n            )\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            not regexp.matchRegexpString(\r\n                r: excludePattern,\r\n                v: strings.toLower(v: r._value)\r\n            )\r\n        )\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(columns: [\"_time\"], desc: true)\r\n        |\u003e limit(n: ${record_limit})\r\n        |\u003e rename(columns: {\r\n            _time: \"Time\",\r\n            _value: \"Line\"\r\n        })\r\n        |\u003e keep(columns: [\r\n            \"Time\",\r\n            \"Line\",\r\n            \"level\",\r\n            \"serialboard_id\"\r\n        ])\r\n\r\ndata",
+                                           "refId":  "B"
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB_VER1}"
+                                                          },
+                                           "hide":  false,
+                                           "query":  "import \"array\"\r\nimport \"regexp\"\r\nimport \"strings\"\r\n\r\n// Search terms can be separated by \"|\" or \",\".\r\n// Example: timeout|retry,SendMPD\r\nsearchText = ${message_filter:doublequote}\r\n\r\nsearchTerms =\r\n    strings.split(\r\n        v: strings.replaceAll(v: searchText, t: \"|\", u: \",\"),\r\n        t: \",\"\r\n    )\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            strings.toLower(v: strings.trimSpace(v: x))\r\n        )\r\n        |\u003e array.filter(fn: (x) =\u003e x != \"\")\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            regexp.quoteMeta(v: x)\r\n        )\r\n\r\nsearchPatternText =\r\n    if length(arr: searchTerms) == 0 then\r\n        \"a^\"\r\n    else\r\n        strings.joinStr(arr: searchTerms, v: \"|\")\r\n\r\nsearchPattern = regexp.compile(v: searchPatternText)\r\n\r\n// Exclusion terms can also be separated by \"|\" or \",\".\r\n// Example: [SendMPD]|Heartbeat,debug\r\nexcludeText = ${message_exclude:doublequote}\r\n\r\nexcludeTerms =\r\n    strings.split(\r\n        v: strings.replaceAll(v: excludeText, t: \"|\", u: \",\"),\r\n        t: \",\"\r\n    )\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            strings.toLower(v: strings.trimSpace(v: x))\r\n        )\r\n        |\u003e array.filter(fn: (x) =\u003e x != \"\")\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            regexp.quoteMeta(v: x)\r\n        )\r\n\r\nexcludePatternText =\r\n    if length(arr: excludeTerms) == 0 then\r\n        \"a^\"\r\n    else\r\n        strings.joinStr(arr: excludeTerms, v: \"|\")\r\n\r\nexcludePattern = regexp.compile(v: excludePatternText)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"logs\" and\r\n            r[\"_field\"] == \"message\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${log_level}\" == \"All\" or\r\n            r[\"level\"] == \"${log_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${log_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${log_serialboard_id}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            length(arr: searchTerms) == 0 or\r\n            regexp.matchRegexpString(\r\n                r: searchPattern,\r\n                v: strings.toLower(v: r._value)\r\n            )\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            not regexp.matchRegexpString(\r\n                r: excludePattern,\r\n                v: strings.toLower(v: r._value)\r\n            )\r\n        )\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(columns: [\"_time\"], desc: true)\r\n        |\u003e limit(n: ${record_limit})\r\n        |\u003e rename(columns: {\r\n            _time: \"Time\",\r\n            _value: \"Line\"\r\n        })\r\n        |\u003e keep(columns: [\r\n            \"Time\",\r\n            \"Line\",\r\n            \"level\",\r\n            \"serialboard_id\"\r\n        ])\r\n\r\ndata",
+                                           "refId":  "C"
+                                       }
+                                   ],
+                       "title":  "LOG",
+                       "type":  "logs"
+                   },
+                   {
+                       "collapsed":  false,
+                       "gridPos":  {
+                                       "h":  1,
+                                       "w":  24,
+                                       "x":  0,
+                                       "y":  14
+                                   },
+                       "id":  36,
+                       "panels":  [
+
+                                  ],
+                       "title":  "JSON",
+                       "type":  "row"
+                   },
+                   {
+                       "datasource":  {
+                                          "default":  false,
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB_VER1}"
+                                      },
+                       "description":  "",
+                       "gridPos":  {
+                                       "h":  13,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  15
+                                   },
+                       "id":  33,
+                       "maxDataPoints":  100,
+                       "options":  {
+                                       "dedupStrategy":  "none",
+                                       "enableInfiniteScrolling":  false,
+                                       "enableLogDetails":  false,
+                                       "prettifyLogMessage":  false,
+                                       "showCommonLabels":  false,
+                                       "showLabels":  true,
+                                       "showTime":  true,
+                                       "sortOrder":  "Descending",
+                                       "wrapLogMessage":  true
+                                   },
+                       "pluginVersion":  "12.0.1+security-01",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB_VER1}"
+                                                          },
+                                           "hide":  true,
+                                           "query":  "\r\nimport \"strings\"\r\n\r\n// Prepare case-insensitive search text.\r\nsearchText = ${message_filter:doublequote}\r\nsearchLower = strings.toLower(v: searchText)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"json_msg\" and\r\n            r[\"_field\"] == \"message\" and\r\n            r[\"type\"] == \"request\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_json_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${msg_json_serialboard_id}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_json_level}\" == \"All\" or\r\n            r[\"level\"] == \"${msg_json_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_request_name}\" == \"All\" or\r\n            r[\"request_name\"] == \"${msg_request_name}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            searchText == \"\" or\r\n            strings.containsStr(\r\n                v: strings.toLower(v: r._value),\r\n                substr: searchLower\r\n            )\r\n        )\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(columns: [\"_time\"], desc: true)\r\n        |\u003e limit(n: 500)\r\n\r\ndata\r\n",
+                                           "refId":  "A"
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB_VER1}"
+                                                          },
+                                           "hide":  false,
+                                           "query":  "import \"strings\"\r\n\r\n// Prepare case-insensitive search text.\r\nsearchText = ${message_filter:doublequote}\r\nsearchLower = strings.toLower(v: searchText)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"json_msg\" and\r\n            r[\"_field\"] == \"message\" and\r\n            r[\"type\"] == \"request\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_json_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${msg_json_serialboard_id}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_json_level}\" == \"All\" or\r\n            r[\"level\"] == \"${msg_json_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_request_name}\" == \"All\" or\r\n            r[\"request_name\"] == \"${msg_request_name}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            searchText == \"\" or\r\n            strings.containsStr(\r\n                v: strings.toLower(v: r._value),\r\n                substr: searchLower\r\n            )\r\n        )\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(columns: [\"_time\"], desc: true)\r\n        |\u003e limit(n: 500)\r\n\r\n        // Use InfluxDB _time as Grafana log timestamp.\r\n        |\u003e rename(columns: {\r\n            _time: \"Time\",\r\n            _value: \"Line\"\r\n        })\r\n\r\n        // Remove unnecessary query time-range fields.\r\n        |\u003e keep(columns: [\r\n            \"Time\",\r\n            \"Line\",\r\n            \"level\",\r\n            \"serialboard_id\",\r\n            \"request_name\",\r\n            \"type\"\r\n        ])\r\n\r\ndata",
+                                           "refId":  "B"
+                                       }
+                                   ],
+                       "title":  "MSG_JSON",
+                       "type":  "logs"
+                   },
+                   {
+                       "datasource":  {
+                                          "default":  false,
+                                          "type":  "influxdb",
+                                          "uid":  "${DS_INFLUXDB_VER1}"
+                                      },
+                       "description":  "",
+                       "gridPos":  {
+                                       "h":  13,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  15
+                                   },
+                       "id":  35,
+                       "options":  {
+                                       "dedupStrategy":  "none",
+                                       "enableInfiniteScrolling":  false,
+                                       "enableLogDetails":  false,
+                                       "prettifyLogMessage":  false,
+                                       "showCommonLabels":  false,
+                                       "showLabels":  true,
+                                       "showTime":  true,
+                                       "sortOrder":  "Descending",
+                                       "wrapLogMessage":  true
+                                   },
+                       "pluginVersion":  "12.0.1+security-01",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB_VER1}"
+                                                          },
+                                           "hide":  true,
+                                           "query":  "\r\nimport \"strings\"\r\n\r\n// Prepare case-insensitive search text.\r\nsearchText = ${message_filter:doublequote}\r\nsearchLower = strings.toLower(v: searchText)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"json_msg\" and\r\n            r[\"_field\"] == \"message\" and\r\n            r[\"type\"] == \"db\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_json_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${msg_json_serialboard_id}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_json_level}\" == \"All\" or\r\n            r[\"level\"] == \"${msg_json_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_request_name}\" == \"All\" or\r\n            r[\"request_name\"] == \"${msg_request_name}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            searchText == \"\" or\r\n            strings.containsStr(\r\n                v: strings.toLower(v: r._value),\r\n                substr: searchLower\r\n            )\r\n        )\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(columns: [\"_time\"], desc: true)\r\n        |\u003e limit(n: 500)\r\n\r\ndata\r\n",
+                                           "refId":  "A"
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "influxdb",
+                                                              "uid":  "${DS_INFLUXDB_VER1}"
+                                                          },
+                                           "hide":  false,
+                                           "query":  "import \"strings\"\r\n\r\n// Prepare case-insensitive search text.\r\nsearchText = ${message_filter:doublequote}\r\nsearchLower = strings.toLower(v: searchText)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"json_msg\" and\r\n            r[\"_field\"] == \"message\" and\r\n            r[\"type\"] == \"db\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_json_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${msg_json_serialboard_id}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_json_level}\" == \"All\" or\r\n            r[\"level\"] == \"${msg_json_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${msg_request_name}\" == \"All\" or\r\n            r[\"request_name\"] == \"${msg_request_name}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            searchText == \"\" or\r\n            strings.containsStr(\r\n                v: strings.toLower(v: r._value),\r\n                substr: searchLower\r\n            )\r\n        )\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(columns: [\"_time\"], desc: true)\r\n        |\u003e limit(n: 500)\r\n\r\n        // Map InfluxDB timestamp and message to Grafana log fields.\r\n        |\u003e rename(columns: {\r\n            _time: \"Time\",\r\n            _value: \"Line\"\r\n        })\r\n\r\n        // Keep required fields and remove _start / _stop.\r\n        |\u003e keep(columns: [\r\n            \"Time\",\r\n            \"Line\",\r\n            \"level\",\r\n            \"serialboard_id\",\r\n            \"request_name\",\r\n            \"type\"\r\n        ])\r\n\r\ndata",
+                                           "refId":  "B"
+                                       }
+                                   ],
+                       "title":  "DB_JSON",
+                       "type":  "logs"
+                   }
+               ],
+    "refresh":  "",
+    "schemaVersion":  39,
+    "tags":  [
+
+             ],
+    "templating":  {
+                       "list":  [
+                                    {
+                                        "allowCustomValue":  false,
+                                        "current":  {
+                                                        "selected":  false,
+                                                        "text":  "StoreHouseMeasData",
+                                                        "value":  "StoreHouseMeasData"
+                                                    },
+                                        "hide":  2,
+                                        "includeAll":  false,
+                                        "multi":  false,
+                                        "name":  "bucket",
+                                        "options":  [
+                                                        {
+                                                            "selected":  true,
+                                                            "text":  "StoreHouseMeasData",
+                                                            "value":  "StoreHouseMeasData"
+                                                        }
+                                                    ],
+                                        "query":  "StoreHouseMeasData",
+                                        "skipUrlSync":  false,
+                                        "type":  "custom"
+                                    },
+                                    {
+                                        "allValue":  "All",
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB_VER1}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"logs\",\r\n  tag: \"level\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "LogLevel",
+                                        "multi":  false,
+                                        "name":  "log_level",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"logs\",\r\n  tag: \"level\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  0,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  "All",
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB_VER1}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"logs\",\r\n  tag: \"serialboard_id\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "LogSerialboardID",
+                                        "multi":  false,
+                                        "name":  "log_serialboard_id",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"logs\",\r\n  tag: \"serialboard_id\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  1,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  "All",
+                                        "allowCustomValue":  false,
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB_VER1}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"json_msg\",\r\n  tag: \"level\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "MsgJSONLevel",
+                                        "multi":  false,
+                                        "name":  "msg_json_level",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"json_msg\",\r\n  tag: \"level\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "refresh":  1,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  0,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  "All",
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB_VER1}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"json_msg\",\r\n  tag: \"type\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "MsgJSONType",
+                                        "multi":  false,
+                                        "name":  "msg_json_type",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"json_msg\",\r\n  tag: \"type\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  0,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  "All",
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB_VER1}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"json_msg\",\r\n  tag: \"request_name\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "MsgRequestName",
+                                        "multi":  false,
+                                        "name":  "msg_request_name",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"json_msg\",\r\n  tag: \"request_name\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  0,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  "All",
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB_VER1}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"json_msg\",\r\n  tag: \"serialboard_id\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "MsgJsonSerialboardID",
+                                        "multi":  false,
+                                        "name":  "msg_json_serialboard_id",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"json_msg\",\r\n  tag: \"serialboard_id\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  0,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  "All",
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB_VER1}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"xml_msg\",\r\n  tag: \"level\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "XmlMsgLevel",
+                                        "multi":  false,
+                                        "name":  "xml_msg_level",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"xml_msg\",\r\n  tag: \"level\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  0,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  "All",
+                                        "allowCustomValue":  false,
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "influxdb",
+                                                           "uid":  "${DS_INFLUXDB_VER1}"
+                                                       },
+                                        "definition":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"xml_msg\",\r\n  tag: \"serialboard_id\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "description":  "",
+                                        "hide":  0,
+                                        "includeAll":  true,
+                                        "label":  "XmlMsgSerialboardID",
+                                        "multi":  false,
+                                        "name":  "xml_msg_serialboard_id",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "import \"influxdata/influxdb/schema\"\r\n\r\nschema.tagValues(\r\n  bucket: \"${bucket}\",\r\n  predicate: (r) =\u003e r._measurement == \"xml_msg\",\r\n  tag: \"serialboard_id\"\r\n)\r\n|\u003e map(fn: (r) =\u003e ({_value: r._value}))\r\n",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  0,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "current":  {
+                                                        "selected":  false,
+                                                        "text":  "192.168.127.100",
+                                                        "value":  "192.168.127.100"
+                                                    },
+                                        "hide":  2,
+                                        "name":  "ip",
+                                        "options":  [
+                                                        {
+                                                            "selected":  false,
+                                                            "text":  "",
+                                                            "value":  ""
+                                                        }
+                                                    ],
+                                        "query":  "192.168.127.100",
+                                        "skipUrlSync":  false,
+                                        "type":  "textbox"
+                                    },
+                                    {
+                                        "current":  {
+                                                        "selected":  false,
+                                                        "text":  "",
+                                                        "value":  ""
+                                                    },
+                                        "hide":  0,
+                                        "label":  "MessageFilter",
+                                        "name":  "message_filter",
+                                        "options":  [
+                                                        {
+                                                            "selected":  true,
+                                                            "text":  "",
+                                                            "value":  ""
+                                                        }
+                                                    ],
+                                        "query":  "",
+                                        "skipUrlSync":  false,
+                                        "type":  "textbox"
+                                    },
+                                    {
+                                        "current":  {
+                                                        "selected":  false,
+                                                        "text":  "500",
+                                                        "value":  "500"
+                                                    },
+                                        "hide":  0,
+                                        "label":  "RecordLimit",
+                                        "name":  "record_limit",
+                                        "options":  [
+                                                        {
+                                                            "selected":  true,
+                                                            "text":  "500",
+                                                            "value":  "500"
+                                                        }
+                                                    ],
+                                        "query":  "500",
+                                        "skipUrlSync":  false,
+                                        "type":  "textbox"
+                                    },
+                                    {
+                                        "current":  {
+                                                        "selected":  false,
+                                                        "text":  "",
+                                                        "value":  ""
+                                                    },
+                                        "hide":  0,
+                                        "name":  "message_exclude",
+                                        "options":  [
+                                                        {
+                                                            "selected":  false,
+                                                            "text":  "",
+                                                            "value":  ""
+                                                        }
+                                                    ],
+                                        "query":  "",
+                                        "skipUrlSync":  false,
+                                        "type":  "textbox"
+                                    }
+                                ]
+                   },
+    "time":  {
+                 "from":  "now-1m",
+                 "to":  "now"
+             },
+    "timepicker":  {
+                       "refresh_intervals":  [
+                                                 "1s",
+                                                 "3s",
+                                                 "5s",
+                                                 "20s",
+                                                 "10s",
+                                                 "30s",
+                                                 "1m",
+                                                 "5m",
+                                                 "15m",
+                                                 "30m",
+                                                 "1h",
+                                                 "2h",
+                                                 "1d"
+                                             ]
+                   },
+    "timezone":  "",
+    "title":  "Logger Data (before 11/13)",
+    "uid":  "lTUz3METmf",
+    "version":  1,
+    "weekStart":  ""
+}

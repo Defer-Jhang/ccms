@@ -25,8 +25,9 @@
             },
             "variable": {
                 "mpd_heartbeat_timeout": 60,
-                "mpd_end_time": 5,
-                "standby_heartbeat_timeout": 7200
+                "mpd_end_time": 60,
+                "standby_heartbeat_timeout": 7200,
+                "w2002_force_replace_duplicate_task": true
             },
             "db_out": [
                 {
@@ -74,7 +75,8 @@
                         "wire_voltage_5",
                         "error_value",
                         "error_value_curr",
-                        "status"
+                        "status",
+                        "rssi"
                     ]
                 }
             ]

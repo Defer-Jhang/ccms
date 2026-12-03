@@ -36,10 +36,13 @@ for import_path in (str(CORE_ROOT), str(SIMULATION_ROOT)):
 
 from balps.meas_map_mgr import TaskInfo, meas_map_api  # noqa: E402
 from balps.message_api import message_api  # noqa: E402
+from balps.influxdb_mgr import influxdb_api  # noqa: E402
+from balps.mssql_mgr import mssql_api  # noqa: E402
 from balps.sync_time import sync_time_api  # noqa: E402
 from balps.system_cache import cache_api, msg_aggeregation, msg_cache  # noqa: E402
 from balps.task_mgr import TaskManager  # noqa: E402
 from fc.FlowControl import FC_api  # noqa: E402
+from protocol.wifi.meas import HeartbeatTimeoutError, meas_api  # noqa: E402
 from XMLServer import XMLSocketServer  # noqa: E402
 
 
@@ -310,7 +313,11 @@ class CCMSFixtureTest(unittest.TestCase):
         "test_c01_time_sync_boundary_and_invalid_input": "C01-1 time boundary/invalid",
         "test_c01_time_sync_and_alive_xml_contract": "C01-1/C01-2 W0001/W0002 XML",
         "test_c01_task_ready_requires_both_serial_tasks": "C01-3 both tasks ready",
+        "test_w2002_duplicate_tasks_are_deleted_before_replacement": "W2002 duplicate replacement",
         "test_c01_mpd_heartbeat_timeout_uses_60_second_threshold": "C01-4 MPD heartbeat 60s",
+        "test_c01_mpd_end_time_uses_5_second_threshold_at_stop_step": "C01-4 MPD end 5s",
+        "test_c01_connected_mpd_end_time_closes_task_after_5_seconds": "C01-4 connected END 5s",
+        "test_influx_close_releases_child_apis_before_client": "Influx graceful close",
         "test_c01_reconnect_replays_active_task_state": "C01-5 ESP reconnect recovery",
         "test_c01_corrupt_recovery_checkpoint_is_rejected": "C01-5 invalid recovery checkpoint",
         "test_c01_validation_failure_forces_ng_during_recovery": "C01-5 recovery validation NG",
@@ -492,6 +499,124 @@ class CCMSFixtureTest(unittest.TestCase):
         with patch("balps.task_mgr.time.sleep", return_value=None):
             self.assertFalse(manager.check_task_ready("C00001", "C00002", check_interval=0, max_attempts=2))
 
+    def test_w2002_duplicate_tasks_are_deleted_before_replacement(self):
+        manager = object.__new__(TaskManager)
+        manager.influxdb_obj = self.influx
+        deleted_names = []
+
+        class MSSQL:
+            def __init__(self):
+                self.state_calls = 0
+
+            def query_db_pd(self, query):
+                query_text = str(query)
+                if "DISTINCT task_name" in query_text:
+                    return pd.DataFrame({"task_name": ["C00001"]})
+                if "SELECT task_name, pid, active" in query_text:
+                    self.state_calls += 1
+                    active = 1 if self.state_calls == 1 else 0
+                    return pd.DataFrame(
+                        [{"task_name": "C00001", "pid": 0, "active": active}]
+                    )
+                return pd.DataFrame()
+
+        manager.mssql_obj = MSSQL()
+        manager.delete_task = lambda task_name: deleted_names.append(task_name)
+
+        with patch("balps.task_mgr.time.sleep", return_value=None):
+            self.assertTrue(
+                manager.replace_duplicate_tasks(["C00001"], wait_timeout=1)
+            )
+
+        self.assertEqual(["C00001"], deleted_names)
+        self.assertEqual(2, manager.mssql_obj.state_calls)
+
+    def test_task_manager_reaps_task_process_tree_after_termination(self):
+        manager = object.__new__(TaskManager)
+        manager.influxdb_obj = self.influx
+
+        class Process:
+            def __init__(self, pid):
+                self.pid = pid
+                self.actions = []
+
+            def children(self, recursive=False):
+                self.actions.append(("children", recursive))
+                return [child]
+
+            def terminate(self):
+                self.actions.append("terminate")
+
+            def kill(self):
+                self.actions.append("kill")
+
+        parent = Process(100)
+        child = Process(101)
+        wait_calls = []
+
+        def wait_procs(processes, timeout):
+            wait_calls.append((
+                [process.pid for process in processes],
+                timeout,
+            ))
+            if len(wait_calls) == 1:
+                return [], list(processes)
+            return list(processes), []
+
+        with patch("balps.task_mgr.psutil.Process", return_value=parent):
+            with patch(
+                "balps.task_mgr.psutil.wait_procs",
+                side_effect=wait_procs,
+            ):
+                self.assertTrue(
+                    manager._stop_process_tree(100, "C00040")
+                )
+
+        self.assertEqual(["terminate"], child.actions)
+        self.assertEqual([("children", True), "terminate"], parent.actions)
+        self.assertEqual(2, len(wait_calls))
+        self.assertNotIn("kill", child.actions)
+        self.assertNotIn("kill", parent.actions)
+
+    def test_restart_marks_all_tasks_inactive_without_deleting_history(self):
+        mssql = object.__new__(mssql_api)
+        mssql.logging = FakeLogging()
+        mssql.logger = FakeLogging()
+
+        class Connection:
+            def __init__(self):
+                self.executed = []
+                self.committed = False
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def execute(self, sql_cmd, params):
+                self.executed.append((str(sql_cmd), params))
+
+            def commit(self):
+                self.committed = True
+
+        connection = Connection()
+
+        class Engine:
+            def connect(self):
+                return connection
+
+        mssql.engine = Engine()
+        mssql.mark_all_tasks_inactive()
+
+        self.assertTrue(connection.committed)
+        self.assertEqual(1, len(connection.executed))
+        sql_cmd, params = connection.executed[0]
+        self.assertIn("UPDATE dbo.Task", sql_cmd)
+        self.assertIn("active", sql_cmd)
+        self.assertIn("is_delete", sql_cmd)
+        self.assertEqual({"inactive": 0, "deleted": 1}, params)
+
     def test_c01_mpd_heartbeat_timeout_uses_60_second_threshold(self):
         flow = object.__new__(FC_api)
         flow.sbid = "C00001"
@@ -519,6 +644,123 @@ class CCMSFixtureTest(unittest.TestCase):
             flow.esp_heartbeat_check()
         self.assertEqual(1, len(flow.mssql_obj.clears))
         self.assertEqual("C00001", flow.mssql_obj.clears[0]["sb_id"])
+
+    def test_flowcontrol_response_storehouse_id_uses_r_prefix(self):
+        task_info = TaskInfo()
+        task_info.set("StoreHouseID", 16)
+
+        FC_api._pop_task_info_fields(task_info, [])
+
+        self.assertEqual("R16", task_info.get("StoreHouseID"))
+
+    def test_c01_mpd_end_time_uses_5_second_threshold_at_stop_step(self):
+        flow = object.__new__(FC_api)
+        flow.sbid = "C00001"
+        flow.port = 20001
+        flow.is_first_round = False
+        flow.mpd_heartbeat_timeout = 60
+        flow.mpd_end_time = 5
+        flow.standby_heartbeat_timeout = 7200
+        flow.heartbeat_last = 100.0
+        flow.heartbeat_current = 0.0
+        flow.logging = FakeLogging()
+        flow.influxdb_obj = self.influx
+
+        class TaskInfoSource:
+            def get_task_info(self):
+                return {"Step": {"0": "3"}, "StopStep": {"0": "3"}}
+
+        class MSSQL:
+            def __init__(self):
+                self.clears = []
+
+            def clear_task_table(self, **kwargs):
+                self.clears.append(kwargs)
+
+        flow.meas_map_obj = TaskInfoSource()
+        flow.mssql_obj = MSSQL()
+        with patch("fc.FlowControl.time.time", return_value=104.9):
+            flow.esp_heartbeat_check()
+        self.assertEqual([], flow.mssql_obj.clears)
+        with patch("fc.FlowControl.time.time", return_value=105.0):
+            flow.esp_heartbeat_check()
+        self.assertEqual(1, len(flow.mssql_obj.clears))
+        self.assertEqual("C00001", flow.mssql_obj.clears[0]["sb_id"])
+
+    def test_c01_connected_mpd_end_time_closes_task_after_5_seconds(self):
+        flow = object.__new__(meas_api)
+        flow.sbid = "C00001"
+        flow.shid = 1
+        flow.mode = "Polling"
+        flow.mpd_heartbeat_timeout = 60
+        flow.mpd_end_time = 5
+        flow.last_heartbeat_sent_time = 100.0
+        flow.last_heartbeat_timeout_time = 100.0
+        flow.meas_map_obj = {
+            "Step": {"0": "3"},
+            "StopStep": {"0": "3"},
+        }
+        flow.influxdb_obj = self.influx
+        flow.logging = FakeLogging()
+        flow.logger = FakeLogging()
+
+        class MSSQL:
+            def __init__(self):
+                self.clears = []
+
+            def clear_task_table(self, **kwargs):
+                self.clears.append(kwargs)
+
+        class Connection:
+            def __init__(self):
+                self.closed = False
+
+            def settimeout(self, _timeout):
+                return None
+
+            def sendall(self, _data):
+                return None
+
+            def recv(self, _length):
+                raise TimeoutError
+
+            def close(self):
+                self.closed = True
+
+        flow.mssql_obj = MSSQL()
+        connection = Connection()
+        with patch("protocol.wifi.meas.time.time", return_value=105.0):
+            with self.assertRaises(HeartbeatTimeoutError):
+                flow.run_meas(connection)
+
+        self.assertEqual(
+            [{"is_all_clear": False, "sb_id": "C00001"}],
+            flow.mssql_obj.clears,
+        )
+        self.assertTrue(connection.closed)
+
+    def test_influx_close_releases_child_apis_before_client(self):
+        influx = object.__new__(influxdb_api)
+        influx.logging = FakeLogging()
+        close_order = []
+
+        class WriteAPI:
+            def close(self):
+                close_order.append("write_api")
+
+        class InfluxClient:
+            def close(self):
+                close_order.append("influx_client")
+
+        influx.write_api = WriteAPI()
+        influx.query_api = object()
+        influx.influx_client = InfluxClient()
+        influx.close_connect()
+
+        self.assertEqual(["write_api", "influx_client"], close_order)
+        self.assertIsNone(influx.write_api)
+        self.assertIsNone(influx.query_api)
+        self.assertIsNone(influx.influx_client)
 
     def test_c01_reconnect_replays_active_task_state(self):
         flow = object.__new__(FC_api)

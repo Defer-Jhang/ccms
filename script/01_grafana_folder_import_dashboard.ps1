@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param (
     # Folder containing the dashboard JSON files to import.
-    [string]$DashboardFolder = "H:\1_CCMS\20260924\20260930",
+    [string]$DashboardFolder = "C:\project\ccms\script\dashboard",
 
     # Grafana folder name. The UID is resolved from Grafana at runtime.
     [string]$FolderName = "Main"

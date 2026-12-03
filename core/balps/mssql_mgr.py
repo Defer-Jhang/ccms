@@ -15,7 +15,7 @@ MSSQL Operation
 """
 
 DATABASE_CONFIG = {
-    "server": "LOCALHOST",
+    "server": "localhost",
     "database": "BALPS",
     "driver": "{SQL Server}",
     "driver_pd": "ODBC+Driver+17+for+SQL+Server",
@@ -433,7 +433,7 @@ class mssql_api:
 
     def clear_task_table(self, is_all_clear=False, sb_id=""):
         """
-        Clear task table
+        Mark task rows as deleted without removing their history.
 
         Args:
             None
@@ -447,10 +447,11 @@ class mssql_api:
         """
         try:
             with self.engine.connect() as connection:
-                # connection.execute(text("DELETE FROM dbo.Task"))
                 if is_all_clear:
-                    # connection.execute(text("Update dbo.Task SET is_delete = 1 WHERE is_delete = 0"))
-                    connection.execute(text("DELETE FROM dbo.Task"))
+                    connection.execute(text("""
+                        UPDATE dbo.Task
+                        SET active = 0, is_delete = 1
+                    """))
                 else:
                     connection.execute(text("Update dbo.Task SET is_delete = 1 WHERE is_delete = 0 AND task_name= :task_name"), {"task_name": sb_id})
                 connection.commit()
@@ -476,7 +477,7 @@ class mssql_api:
             json_data = json.dumps([{"rack_id": rack_id, "pallet_id": sbid, "pallet_status": 0, "last_update_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")}], indent=4)
 
             mssql_obj.write_db_pd(pd.read_json(StringIO(json_data)), "RackStatus")
-            self.logging.info(f"Create RackStatus [RackID {rack_id}] [SerialboardID: {sbid}]")
+            self.logging.info(f"Create RackStatus [R{rack_id}] [{sbid}]")
         except Exception:
             self.logging.error(f"create_task failed\n{self.logger.get_slim_error_log()}")
 
@@ -537,6 +538,6 @@ class mssql_api:
                 """)
                 var = {"rack_id": rack_id}
                 mssql_obj.delete_db_table(sql_cmd, var)
-                self.logging.info(f"Deleted RackStatus records for Rack {rack_id} from MSSQL")
+                self.logging.info(f"Deleted RackStatus records for [R{rack_id}] from MSSQL")
         except Exception:
             self.logging.error(f"delete_rack_status failed\n{self.logger.get_slim_error_log()}")

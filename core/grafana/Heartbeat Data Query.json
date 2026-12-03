@@ -1,22 +1,4 @@
 ﻿{
-    "__inputs":  [
-                     {
-                         "name":  "DS_INFLUXDB",
-                         "label":  "InfluxDB",
-                         "description":  "",
-                         "type":  "datasource",
-                         "pluginId":  "influxdb",
-                         "pluginName":  "InfluxDB"
-                     },
-                     {
-                         "name":  "DS_MSSQL",
-                         "label":  "MSSQL",
-                         "description":  "",
-                         "type":  "datasource",
-                         "pluginId":  "mssql",
-                         "pluginName":  "Microsoft SQL Server"
-                     }
-                 ],
     "annotations":  {
                         "list":  [
                                      {
@@ -43,6 +25,7 @@
     "panels":  [
                    {
                        "datasource":  {
+                                          "default":  false,
                                           "type":  "influxdb",
                                           "uid":  "${DS_INFLUXDB}"
                                       },
@@ -116,7 +99,6 @@
                                        "y":  0
                                    },
                        "id":  60,
-                       "maxDataPoints":  20000,
                        "options":  {
                                        "legend":  {
                                                       "calcs":  [
@@ -138,8 +120,9 @@
                                                               "type":  "influxdb",
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
-                                           "query":  "from(bucket: \"${bucket}\")\r\n  |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"perf\")\r\n  |\u003e filter(fn: (r) =\u003e ${sh_flux})\r\n  |\u003e filter(fn: (r) =\u003e ${sb_flux})\r\n  |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"data\")\r\n  |\u003e filter(fn: (r) =\u003e r[\"item\"] == \"HeartbeatRspTime\")\r\n  |\u003e map(fn: (r) =\u003e ({ r with _field: r.serialboard_id }))\r\n  |\u003e keep(columns: [\"_time\", \"_value\", \"_field\"])\r\n  |\u003e yield(name: \"mean\")",
-                                           "refId":  "A"
+                                           "hide":  false,
+                                           "query":  "from(bucket: \"${bucket}\")\r\n  |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"perf\")\r\n  |\u003e filter(fn: (r) =\u003e ${sh_flux})\r\n  |\u003e filter(fn: (r) =\u003e ${sb_flux})\r\n  |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"data\")\r\n  |\u003e filter(fn: (r) =\u003e r[\"item\"] == \"HeartbeatRspTime\")\r\n\r\n  // Dynamically downsample data based on the time range.\r\n  |\u003e aggregateWindow(\r\n      every: v.windowPeriod,\r\n      fn: max,\r\n      createEmpty: false\r\n  )\r\n\r\n  |\u003e map(fn: (r) =\u003e ({ r with _field: r.serialboard_id }))\r\n  |\u003e keep(columns: [\"_time\", \"_value\", \"_field\"])\r\n  |\u003e yield(name: \"max\")",
+                                           "refId":  "B"
                                        }
                                    ],
                        "title":  "Heartbeat Response Time",
@@ -147,6 +130,7 @@
                    },
                    {
                        "datasource":  {
+                                          "default":  false,
                                           "type":  "influxdb",
                                           "uid":  "${DS_INFLUXDB}"
                                       },
@@ -197,7 +181,6 @@
                                        "y":  10
                                    },
                        "id":  61,
-                       "maxDataPoints":  20000,
                        "options":  {
                                        "combine":  false,
                                        "legend":  {
@@ -220,8 +203,9 @@
                                                               "type":  "influxdb",
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
-                                           "query":  "from(bucket: \"${bucket}\")\r\n  |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"perf\")\r\n  |\u003e filter(fn: (r) =\u003e ${sh_flux})\r\n  |\u003e filter(fn: (r) =\u003e ${sb_flux})\r\n  |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"data\")\r\n  |\u003e filter(fn: (r) =\u003e r[\"item\"] == \"HeartbeatRspTime\")\r\n  |\u003e map(fn: (r) =\u003e ({ r with _field: r.serialboard_id }))\r\n  |\u003e keep(columns: [\"_time\", \"_value\", \"_field\"])",
-                                           "refId":  "A"
+                                           "hide":  false,
+                                           "query":  "from(bucket: \"${bucket}\")\r\n  |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"perf\")\r\n  |\u003e filter(fn: (r) =\u003e ${sh_flux})\r\n  |\u003e filter(fn: (r) =\u003e ${sb_flux})\r\n  |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"data\")\r\n  |\u003e filter(fn: (r) =\u003e r[\"item\"] == \"HeartbeatRspTime\")\r\n\r\n  // Dynamically downsample data and preserve peak latency.\r\n  |\u003e aggregateWindow(\r\n      every: v.windowPeriod,\r\n      fn: max,\r\n      createEmpty: false\r\n  )\r\n\r\n  // Assign the serial board ID as the series name.\r\n  |\u003e map(fn: (r) =\u003e ({ r with _field: r.serialboard_id }))\r\n  |\u003e keep(columns: [\"_time\", \"_value\", \"_field\"])\r\n  |\u003e yield(name: \"max\")",
+                                           "refId":  "B"
                                        }
                                    ],
                        "title":  "Heartbeat Response Time Conter",
@@ -229,6 +213,7 @@
                    },
                    {
                        "datasource":  {
+                                          "default":  false,
                                           "type":  "influxdb",
                                           "uid":  "${DS_INFLUXDB}"
                                       },
@@ -266,7 +251,6 @@
                                        "y":  10
                                    },
                        "id":  62,
-                       "maxDataPoints":  20000,
                        "options":  {
                                        "minVizHeight":  75,
                                        "minVizWidth":  75,
@@ -276,7 +260,7 @@
                                                                            "lastNotNull"
                                                                        ],
                                                              "fields":  "",
-                                                             "values":  false
+                                                             "values":  true
                                                          },
                                        "showThresholdLabels":  false,
                                        "showThresholdMarkers":  true,
@@ -289,14 +273,16 @@
                                                               "type":  "influxdb",
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
-                                           "query":  "binSize = 0.1\r\n\r\ndata = from(bucket: \"${bucket}\")\r\n  |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"perf\")\r\n  |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"data\")\r\n  |\u003e filter(fn: (r) =\u003e r[\"item\"] == \"HeartbeatRspTime\")\r\n  |\u003e filter(fn: (r) =\u003e ${sb_flux})\r\n  |\u003e filter(fn: (r) =\u003e r._value \u003e 0.0)\r\n  |\u003e keep(columns: [\"_time\", \"_value\"])\r\n\r\n// Step 1: ÃÂÃÂ§ÃÂÃÂ®ÃÂÃÂ bin index ÃÂÃÂ¨ÃÂÃÂÃÂÃÂÃÂÃÂ¥ÃÂÃÂÃÂÃÂÃÂÃÂ©ÃÂÃÂÃÂÃÂ\r\nbinned = data\r\n  |\u003e map(fn: (r) =\u003e ({\r\n      r with binIndex: int(v: r._value / binSize)\r\n  }))\r\n  |\u003e map(fn: (r) =\u003e ({\r\n      r with \r\n      binLow: float(v: r.binIndex) * binSize,\r\n      binHigh: (float(v: r.binIndex) + 1.0) * binSize\r\n  }))\r\n  |\u003e map(fn: (r) =\u003e ({\r\n      // ÃÂÃÂ¥ÃÂÃÂ¼ÃÂÃÂ·ÃÂÃÂ¥ÃÂÃÂÃÂÃÂ¶ÃÂÃÂ¦ÃÂÃÂ ÃÂÃÂ¼ÃÂÃÂ¥ÃÂÃÂ¼ÃÂÃÂÃÂÃÂ¥ÃÂÃÂÃÂÃÂÃÂÃÂ§ÃÂÃÂÃÂÃÂºÃÂÃÂ¤ÃÂÃÂ¸ÃÂÃÂÃÂÃÂ¤ÃÂÃÂ½ÃÂÃÂÃÂÃÂ¥ÃÂÃÂ°ÃÂÃÂÃÂÃÂ¦ÃÂÃÂÃÂÃÂ¸ (0 ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ 0.0)\r\n      r with bin: string(v: float(v: int(v: r.binLow * 10.0)) / 10.0) \r\n                  + \"ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ\" +\r\n                  string(v: float(v: int(v: r.binHigh * 10.0)) / 10.0)\r\n  }))\r\n  |\u003e group(columns: [\"bin\"])\r\n  |\u003e count(column: \"_value\")\r\n  |\u003e set(key: \"joinKey\", value: \"all\")\r\n\r\n// Step 2: ÃÂÃÂ§ÃÂÃÂ¸ÃÂÃÂ½ÃÂÃÂ¦ÃÂÃÂÃÂÃÂ¸\r\ntotal = binned\r\n  |\u003e group()\r\n  |\u003e sum(column: \"_value\")\r\n  |\u003e set(key: \"joinKey\", value: \"all\")\r\n\r\n// Step 3: ÃÂÃÂ§ÃÂÃÂ®ÃÂÃÂÃÂÃÂ§ÃÂÃÂÃÂÃÂ¾ÃÂÃÂ¥ÃÂÃÂÃÂÃÂÃÂÃÂ¦ÃÂÃÂ¯ÃÂÃÂ (ÃÂÃÂ¤ÃÂÃÂ¿ÃÂÃÂÃÂÃÂ§ÃÂÃÂÃÂÃÂ 1 ÃÂÃÂ¤ÃÂÃÂ½ÃÂÃÂÃÂÃÂ¥ÃÂÃÂ°ÃÂÃÂÃÂÃÂ¦ÃÂÃÂÃÂÃÂ¸)\r\njoin(tables: {b: binned, t: total}, on: [\"joinKey\"])\r\n  |\u003e map(fn: (r) =\u003e ({\r\n      bin: if r.bin == \"0ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ0.1\" then \"0.0ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ0.1\" else r.bin,\r\n      percent: float(v: int(v: (float(v: r._value_b) / float(v: r._value_t) * 1000.0))) / 10.0\r\n  }))\r\n  |\u003e sort(columns: [\"bin\"])\r\n",
-                                           "refId":  "A"
+                                           "hide":  false,
+                                           "query":  "import \"math\"\r\nimport \"array\"\r\n\r\nbinSizeMs = 100\r\nbinSizeSec = 1000\r\nthresholdMs = 1000\r\nmaxResponseSec = 10.0\r\n\r\n// Read and filter source data.\r\ndata = from(bucket: \"${bucket}\")\r\n  |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"perf\")\r\n  |\u003e filter(fn: (r) =\u003e r[\"_field\"] == \"data\")\r\n  |\u003e filter(fn: (r) =\u003e r[\"item\"] == \"HeartbeatRspTime\")\r\n  |\u003e filter(fn: (r) =\u003e ${sb_flux})\r\n  |\u003e filter(fn: (r) =\u003e\r\n      r._value \u003e 0.0 and r._value \u003c= maxResponseSec\r\n  )\r\n\r\n  // Dynamically sample data based on Grafana settings.\r\n  |\u003e aggregateWindow(\r\n      every: v.windowPeriod,\r\n      fn: first,\r\n      createEmpty: false\r\n  )\r\n  |\u003e keep(columns: [\"_time\", \"_value\"])\r\n\r\n// Convert seconds to milliseconds.\r\nbinned = data\r\n  |\u003e map(fn: (r) =\u003e ({\r\n      r with responseMs: int(\r\n          v: math.ceil(x: r._value * 1000.0)\r\n      )\r\n  }))\r\n\r\n  // Calculate the interval index.\r\n  |\u003e map(fn: (r) =\u003e ({\r\n      binIndex:\r\n          if r.responseMs \u003c= thresholdMs then\r\n              (r.responseMs - 1) / binSizeMs\r\n          else\r\n              9 + (r.responseMs - 1) / binSizeSec,\r\n      _value: 1\r\n  }))\r\n\r\n  // Count sampled records in each interval.\r\n  |\u003e group(columns: [\"binIndex\"])\r\n  |\u003e sum(column: \"_value\")\r\n  |\u003e group()\r\n\r\n// Initialize all 19 fixed intervals.\r\nfixedBins = array.from(rows: [\r\n    {binIndex: 0,  _value: 0},\r\n    {binIndex: 1,  _value: 0},\r\n    {binIndex: 2,  _value: 0},\r\n    {binIndex: 3,  _value: 0},\r\n    {binIndex: 4,  _value: 0},\r\n    {binIndex: 5,  _value: 0},\r\n    {binIndex: 6,  _value: 0},\r\n    {binIndex: 7,  _value: 0},\r\n    {binIndex: 8,  _value: 0},\r\n    {binIndex: 9,  _value: 0},\r\n    {binIndex: 10, _value: 0},\r\n    {binIndex: 11, _value: 0},\r\n    {binIndex: 12, _value: 0},\r\n    {binIndex: 13, _value: 0},\r\n    {binIndex: 14, _value: 0},\r\n    {binIndex: 15, _value: 0},\r\n    {binIndex: 16, _value: 0},\r\n    {binIndex: 17, _value: 0},\r\n    {binIndex: 18, _value: 0}\r\n])\r\n\r\n// Merge actual counts with fixed intervals.\r\ndistribution = union(tables: [fixedBins, binned])\r\n  |\u003e group(columns: [\"binIndex\"])\r\n  |\u003e sum(column: \"_value\")\r\n  |\u003e group()\r\n\r\n// Calculate the total sampled record count.\r\ntotalCounts = distribution\r\n  |\u003e sum(column: \"_value\")\r\n  |\u003e findColumn(\r\n      fn: (key) =\u003e true,\r\n      column: \"_value\"\r\n  )\r\n\r\nsampledTotal = if length(arr: totalCounts) \u003e 0 then\r\n    totalCounts[0]\r\n  else\r\n    0\r\n\r\n// Generate interval labels and percentages.\r\ndistribution\r\n  |\u003e map(fn: (r) =\u003e ({\r\n      binIndex: r.binIndex,\r\n\r\n      bin:\r\n          if r.binIndex == 0 then\r\n              \"0 ~ 100 ms\"\r\n          else if r.binIndex \u003c 10 then\r\n              string(v: r.binIndex * binSizeMs + 1)\r\n              + \" ~ \" +\r\n              string(v: (r.binIndex + 1) * binSizeMs)\r\n              + \" ms\"\r\n          else\r\n              string(v: r.binIndex - 9)\r\n              + \" ~ \" +\r\n              string(v: r.binIndex - 8)\r\n              + \" s\",\r\n\r\n      percent:\r\n          if sampledTotal \u003e 0 then\r\n              math.round(\r\n                  x: float(v: r._value) /\r\n                     float(v: sampledTotal) * 1000.0\r\n              ) / 10.0\r\n          else\r\n              0.0\r\n  }))\r\n\r\n  // Sort intervals in ascending order.\r\n  |\u003e group()\r\n  |\u003e sort(columns: [\"binIndex\"])\r\n  |\u003e drop(columns: [\"binIndex\"])\r\n  |\u003e yield(name: \"distribution\")",
+                                           "refId":  "B"
                                        }
                                    ],
                        "title":  "Heartbeat Response Time Conter",
                        "type":  "gauge"
                    }
                ],
+    "refresh":  "",
     "schemaVersion":  39,
     "tags":  [
 
@@ -943,7 +929,25 @@
                    },
     "timezone":  "",
     "title":  "Heartbeat Data Query",
-    "uid":  "8ThuS0cGN1",
-    "version":  1,
-    "weekStart":  ""
+    "uid":  "13JfCGteJA",
+    "version":  6,
+    "weekStart":  "",
+    "__inputs":  [
+                     {
+                         "name":  "DS_INFLUXDB",
+                         "label":  "InfluxDB",
+                         "description":  "",
+                         "type":  "datasource",
+                         "pluginId":  "influxdb",
+                         "pluginName":  "InfluxDB"
+                     },
+                     {
+                         "name":  "DS_MSSQL",
+                         "label":  "MSSQL",
+                         "description":  "",
+                         "type":  "datasource",
+                         "pluginId":  "mssql",
+                         "pluginName":  "Microsoft SQL Server"
+                     }
+                 ]
 }

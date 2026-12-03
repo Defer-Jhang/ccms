@@ -36,7 +36,7 @@ class ESP_simulation:
         from balps.log_mgr import logging_api
 
         """
-        ESP Simulation
+        MPD Simulation
 
         Args:
             None
@@ -60,7 +60,7 @@ class ESP_simulation:
             self.host = config_data["ccms_ip"]
             self.artifacts_dir = "artifacts"
 
-            # 新架構：ESP 啟動時從 0 rack 開始，不一開始 init rack。
+            # 新架構：MPD 啟動時從 0 rack 開始，不一開始 init rack。
             # rack 會由 schedule_one_random_rack_from_pool() 定期從 pool 中挑選。
             self.rack_count = 0 if rack_count is None else int(rack_count)
             self.racks = []
@@ -107,7 +107,7 @@ class ESP_simulation:
             # self._write_port_status()
 
             self.logging.info(
-                f"ESP pool mode init | start_from_zero=True, "
+                f"MPD pool mode init | start_from_zero=True, "
                 f"max_active_racks={self.max_active_racks}, max_active_ports={self.max_active_ports}, "
                 f"random_enable_interval_sec={self.random_enable_interval_sec}, "
                 f"rack_cooldown_sec={self.rack_cooldown_sec}, "
@@ -115,7 +115,7 @@ class ESP_simulation:
             )
 
         except Exception:
-            self.logging.error(f"Esp initialization failed\n{self.logger.get_slim_error_log()}")
+            self.logging.error(f"MPD initialization failed\n{self.logger.get_slim_error_log()}")
             raise
 
     def _write_port_status(self):
@@ -529,10 +529,10 @@ class ESP_simulation:
                         hb_req = json.dumps(hb_req).encode("utf-8")
                         self.sockets[port].settimeout(1)
                         self.sockets[port].sendall(struct.pack(">I", len(hb_req)) + hb_req)
-                        # self.logging.error(f"ESP2CCMS heartbeat request [connected state] {port}")
+                        # self.logging.error(f"MPD2CCMS heartbeat request [connected state] {port}")
                         self.last_heartbeat_sent_time[port] = current_time
                     if current_time - self.last_heartbeat_timeout_time[port] >= 60:
-                        self.logging.error(f"ESP2CCMS heartbeat timeout [connected state] {port}")
+                        self.logging.error(f"MPD2CCMS heartbeat timeout [connected state] {port}")
                         self.sockets[port].close()
                         continue
 
@@ -1287,10 +1287,10 @@ class ESP_simulation:
                         if data.get("Msg")["0"] == "HeartbeatRequest":
                             hb_ack = {"Msg": {"0": "HeartbeatAck"}, "Tid": {"0": data.get("Tid")["0"]}}
                             self.send_data(hb_ack, port, False)
-                            # self.logging.error(f"CCMS2ESP heartbeat request [connected state] {port}")
+                            # self.logging.error(f"CCMS2MPD heartbeat request [connected state] {port}")
                         elif data.get("Msg")["0"] == "HeartbeatAck":
                             self.last_heartbeat_timeout_time[port] = time.time()
-                            # self.logging.error(f"CCMS2ESP heartbeat ack [connected state] {port}")
+                            # self.logging.error(f"CCMS2MPD heartbeat ack [connected state] {port}")
                         # Send Config Reply
                         if data.get("Msg")["0"] == "Config":
                             # self.sockets[port].sendall(struct.pack(">I", len("heartbeat".encode())) + "heartbeat".encode())
