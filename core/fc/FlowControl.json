@@ -17,7 +17,7 @@
                 "Cell_Delta_Wire_Voltage_Time": 1000,
                 "Cell_Protect_Delay_Time": 1000,
                 "Cell_Setting_Time": 60000,
-                "Wire_Max_Voltage": 1000,
+                "Wire_Max_Voltage": 1,
                 "Cell_Delta_Wire_Delay": 1000,
                 "Cell_Delta_Temp_Delay": 1000,
                 "Cell_Protect_Temp_Water": 10,
@@ -25,6 +25,7 @@
             },
             "variable": {
                 "mpd_heartbeat_timeout": 60,
+                "mpd_end_time": 5,
                 "standby_heartbeat_timeout": 7200
             },
             "db_out": [

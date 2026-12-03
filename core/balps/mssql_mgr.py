@@ -5,7 +5,9 @@ import urllib
 import os
 import sys
 import json
-from datetime import datetime
+import hashlib
+import secrets
+from datetime import datetime, timezone
 import time
 
 """
@@ -18,6 +20,21 @@ DATABASE_CONFIG = {
     "driver": "{SQL Server}",
     "driver_pd": "ODBC+Driver+17+for+SQL+Server",
 }
+
+def generate_alarm_uuid(serialboard_id):
+    """Generate a 16-character alarm ID from UTC time, SerialBoard and randomness."""
+    serialboard_id = str(serialboard_id or "").strip().upper()
+    if not serialboard_id:
+        raise ValueError("serialboard_id is required to generate alarm_uuid")
+
+    seed = "|".join(
+        (
+            serialboard_id,
+            datetime.now(timezone.utc).isoformat(timespec="microseconds"),
+            secrets.token_hex(4),
+        )
+    )
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16].upper()
 
 
 class mssql_api:
@@ -119,6 +136,162 @@ class mssql_api:
             out_pd.to_sql(table_name, con=self.engine, if_exists="append", index=False)
         except Exception:
             self.logging.error(f"write_db_pd failed\n{self.logger.get_slim_error_log()}")
+
+    @staticmethod
+    def generate_alarm_uuid(serialboard_id):
+        """Generate a 16-character alarm ID for a SerialBoard Task."""
+        return generate_alarm_uuid(serialboard_id)
+
+    def upsert_alarm_monitor(self, alarm_data, alarm_uuid=None):
+        """
+        Insert or update one Task's alarm snapshot by ``alarm_uuid``.
+
+        ``AlarmMonitor`` keeps one row per Task alarm UUID.  A new Task gets a
+        new ``alarm_uuid`` and creates a new row even when its
+        ``serialboard_id`` already exists.  Later alarm messages from that
+        Task update only the row with the same ``alarm_uuid``.
+        ``alarm_uuid`` is generated once per running Task and supplied for
+        each alarm update, so an older Task row is never overwritten.
+
+        Args:
+            alarm_data: Mapping whose keys match the AlarmMonitor columns,
+                except for the database-generated ``alarm_id``.
+
+        Returns:
+            bool: True when the upsert succeeds, otherwise False.
+        """
+        try:
+            if not alarm_data or not str(alarm_data.get("serialboard_id", "")).strip():
+                raise ValueError("AlarmMonitor requires serialboard_id")
+
+            requested_alarm_uuid = "" if alarm_uuid is None else str(alarm_uuid).strip()
+            if requested_alarm_uuid and len(requested_alarm_uuid) != 16:
+                raise ValueError("alarm_uuid must contain exactly 16 characters")
+
+            params = {
+                "serialboard_id": str(alarm_data.get("serialboard_id", "")),
+                "storehouse_id": alarm_data.get("storehouse_id"),
+                "pallet_position": alarm_data.get("pallet_position"),
+                "alarm_datetime": alarm_data.get("alarm_datetime"),
+                "status": alarm_data.get("status"),
+                "position_id": alarm_data.get("position_id"),
+                "qrcode": alarm_data.get("qrcode"),
+                "return_code": alarm_data.get("return_code"),
+                "voltage": alarm_data.get("voltage"),
+                "temperature": alarm_data.get("temperature"),
+                "current": alarm_data.get("current"),
+                "protectboard_id": alarm_data.get("protectboard_id"),
+                "error_code": alarm_data.get("error_code"),
+                "error_value": alarm_data.get("error_value"),
+                "wire_voltage": alarm_data.get("wire_voltage"),
+                "wire_voltage_status": alarm_data.get("wire_voltage_status"),
+                "error_code_curr": alarm_data.get("error_code_curr"),
+                "error_value_curr": alarm_data.get("error_value_curr"),
+            }
+
+            params["alarm_uuid"] = (
+                requested_alarm_uuid
+                or self.generate_alarm_uuid(params["serialboard_id"])
+            )
+
+            select_uuid_sql = text(
+                """
+                SELECT TOP (1) [alarm_uuid]
+                FROM [dbo].[AlarmMonitor] WITH (UPDLOCK, SERIALIZABLE)
+                WHERE [alarm_uuid] = :alarm_uuid
+                """
+            )
+            update_sql = text(
+                """
+                UPDATE [dbo].[AlarmMonitor]
+                SET
+                    [storehouse_id] = :storehouse_id,
+                    [pallet_position] = :pallet_position,
+                    [alarm_datetime] = :alarm_datetime,
+                    [status] = :status,
+                    [position_id] = :position_id,
+                    [qrcode] = :qrcode,
+                    [return_code] = :return_code,
+                    [voltage] = :voltage,
+                    [temperature] = :temperature,
+                    [current] = :current,
+                    [protectboard_id] = :protectboard_id,
+                    [error_code] = :error_code,
+                    [error_value] = :error_value,
+                    [wire_voltage] = :wire_voltage,
+                    [wire_voltage_status] = :wire_voltage_status,
+                    [error_code_curr] = :error_code_curr,
+                    [error_value_curr] = :error_value_curr
+                WHERE [alarm_uuid] = :alarm_uuid
+                """
+            )
+            insert_sql = text(
+                """
+                INSERT INTO [dbo].[AlarmMonitor] (
+                    [alarm_uuid],
+                    [serialboard_id],
+                    [storehouse_id],
+                    [pallet_position],
+                    [alarm_datetime],
+                    [status],
+                    [position_id],
+                    [qrcode],
+                    [return_code],
+                    [voltage],
+                    [temperature],
+                    [current],
+                    [protectboard_id],
+                    [error_code],
+                    [error_value],
+                    [wire_voltage],
+                    [wire_voltage_status],
+                    [error_code_curr],
+                    [error_value_curr]
+                )
+                VALUES (
+                    :alarm_uuid,
+                    :serialboard_id,
+                    :storehouse_id,
+                    :pallet_position,
+                    :alarm_datetime,
+                    :status,
+                    :position_id,
+                    :qrcode,
+                    :return_code,
+                    :voltage,
+                    :temperature,
+                    :current,
+                    :protectboard_id,
+                    :error_code,
+                    :error_value,
+                    :wire_voltage,
+                    :wire_voltage_status,
+                    :error_code_curr,
+                    :error_value_curr
+                )
+                """
+            )
+
+            with self.engine.begin() as connection:
+                current_alarm_uuid = connection.execute(
+                    select_uuid_sql,
+                    {"alarm_uuid": params["alarm_uuid"]},
+                ).scalar()
+
+                if current_alarm_uuid:
+                    result = connection.execute(update_sql, params)
+                    if result.rowcount != 1:
+                        raise RuntimeError(
+                            "AlarmMonitor update did not match alarm_uuid"
+                        )
+                else:
+                    connection.execute(insert_sql, params)
+            return True
+        except Exception:
+            self.logging.error(
+                f"upsert_alarm_monitor failed\n{self.logger.get_slim_error_log()}"
+            )
+            return False
 
     def check_mssql_alive(self, query):
         """
@@ -224,8 +397,10 @@ class mssql_api:
                 for query in sql_cmd_list:
                     connection.execute(text(query))
                 connection.commit()
+            return True
         except Exception:
             self.logging.error(f"create_db_table failed\n{self.logger.get_slim_error_log()}")
+            return False
 
     def delete_db_table(self, sql_cmd, params=None):
         """

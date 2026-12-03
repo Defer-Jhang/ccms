@@ -68,6 +68,9 @@ class FC_api:
                 self.config_data = json.load(json_file)
 
             self.mssql_obj = balps.mssql_mgr.mssql_api()
+            self.alarm_mssql_obj = balps.mssql_mgr.mssql_api(
+                db="BALPS_ALARM"
+            )
             self.influxdb_obj = balps.influxdb_mgr.influxdb_api()
             self.meas_map_obj = balps.meas_map_mgr.meas_map_api(
                 self.influxdb_obj,
@@ -86,6 +89,7 @@ class FC_api:
             self.heartbeat_last = time.time()
             self.heartbeat_current = time.time()
             self.mpd_heartbeat_timeout = self.config_data["meas"][0]["variable"]["mpd_heartbeat_timeout"]
+            self.mpd_end_time = self.config_data["meas"][0]["variable"].get("mpd_end_time", 5)
             self.standby_heartbeat_timeout = self.config_data["meas"][0]["variable"]["standby_heartbeat_timeout"]
             self.esp_connected = 0
             self.last_time = time.time()
@@ -117,6 +121,39 @@ class FC_api:
             return default if value is None else value
         except Exception:
             return default
+
+    @staticmethod
+    def _build_alarm_return_message(meas_out_pd):
+        """Build the alarm detail text sent in ``ReturnMessage``.
+
+        The measurement output contains one row per cell, so the same current
+        and wire-voltage status can appear on multiple rows.  Keep only the
+        first occurrence of each non-OK value while preserving the row/field
+        order used by the measurement data.
+        """
+        if meas_out_pd is None or meas_out_pd.empty:
+            return ""
+
+        fields = (
+            "error_code",
+            "error_code_curr",
+            "wire_voltage_status",
+        )
+        available_fields = [field for field in fields if field in meas_out_pd.columns]
+        if not available_fields:
+            return ""
+
+        messages = []
+        for row in meas_out_pd[available_fields].itertuples(index=False, name=None):
+            for value in row:
+                if value is None or pd.isna(value):
+                    continue
+                value = str(value).strip()
+                if not value or value.upper() == "OK" or value in messages:
+                    continue
+                messages.append(value)
+
+        return ",".join(messages)
 
     def _create_request_context(self, raw_data):
         response_data = balps.meas_map_mgr.TaskInfo()
@@ -530,6 +567,9 @@ class FC_api:
         """
         try:
             self.mssql_obj.create_db_connect_pd()
+            alarm_mssql_obj = getattr(self, "alarm_mssql_obj", None)
+            if alarm_mssql_obj is not None and alarm_mssql_obj is not self.mssql_obj:
+                alarm_mssql_obj.create_db_connect_pd()
             self.influxdb_obj.create_connect()
         except Exception:
             self.logging.error(f"create_db_conn failed\n{self.logger.get_slim_error_log()}")
@@ -550,6 +590,9 @@ class FC_api:
         """
         try:
             self.mssql_obj.close_db_connect_pd()
+            alarm_mssql_obj = getattr(self, "alarm_mssql_obj", None)
+            if alarm_mssql_obj is not None and alarm_mssql_obj is not self.mssql_obj:
+                alarm_mssql_obj.close_db_connect_pd()
             self.influxdb_obj.close_connect()
         except Exception:
             self.logging.error(f"close_db_conn failed\n{self.logger.get_slim_error_log()}")
@@ -662,6 +705,17 @@ class FC_api:
         heartbeat_timeout = self.standby_heartbeat_timeout
         if not self.is_first_round:
             heartbeat_timeout = self.mpd_heartbeat_timeout
+            try:
+                task_info = self.meas_map_obj.get_task_info()
+                current_step = self._get_task_info_value(task_info, "Step")
+                stop_step = self._get_task_info_value(task_info, "StopStep")
+                if current_step not in (None, "") and stop_step not in (None, ""):
+                    if int(current_step) == int(stop_step):
+                        heartbeat_timeout = getattr(self, "mpd_end_time", 5)
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                # Keep the normal heartbeat timeout when task state is not
+                # available or cannot be parsed during reconnect handling.
+                pass
         if self.heartbeat_current - self.heartbeat_last >= heartbeat_timeout:
             self.influxdb_obj.write_log_influxdb("ERROR", f"CCMS2MPD heartbeat timeout [Waiting for MPD Device Connection] [{self.sbid}] [{self.port}] [{self.heartbeat_current - self.heartbeat_last}]", self.sbid)
             self.influxdb_obj.write_ccs_logs_influxdb("ERROR", f"CCMS2MPD heartbeat timeout [Waiting for MPD Device Connection] [{self.sbid}] [{self.port}] [{self.heartbeat_current - self.heartbeat_last}]", self.sbid)
@@ -725,7 +779,15 @@ class FC_api:
                     self.influxdb_obj.write_log_influxdb("INFO", f"Connection ESP Device Ready [{self.sbid}]", self.sbid)
                     if self.alg_executor is None:
                         self.alg_executor = meas.meas_api(
-                            self.config_data["meas"][meas_id]["variable"], self.config_data["meas"][meas_id]["db_out"], self.influxdb_obj, self.mssql_obj, self.sbid, self.shid
+                            self.config_data["meas"][meas_id]["variable"],
+                            self.config_data["meas"][meas_id]["db_out"],
+                            self.influxdb_obj,
+                            self.mssql_obj,
+                            self.sbid,
+                            self.shid,
+                            alarm_mssql_obj=getattr(
+                                self, "alarm_mssql_obj", None
+                            ),
                         )
                     self.alg_executor.set_heartbeat_timeout()
                     break
@@ -762,7 +824,10 @@ class FC_api:
                 if pd_id is not None:  # and pd_id != "":
                     self.meas_map_obj.update_task_info_pbid(pd_id)
                 # self.influxdb_obj.write_json_influxdb("INFO", "Rsp: " + json.dumps(res_result, indent=4), "request", self.sbid)
-            if self.meas_out_pd is not None and not self.meas_out_pd.empty:
+            if (
+                self.meas_out_pd is not None
+                and not self.meas_out_pd.empty
+            ):
                 self.influxdb_obj.write_json_influxdb("INFO", "[WrDB]\n" + self.influxdb_obj.format_df_mixed(self.meas_out_pd), "db", self.sbid, "WrDB")
                 # self.influxdb_obj.write_json_influxdb("INFO", "WriteDB: " + json.dumps(self.meas_out_pd.astype(str).to_dict(orient='records'), indent=4, ensure_ascii=False), "db", self.sbid)
 
@@ -780,6 +845,10 @@ class FC_api:
                 if res_result.get("DataType", {}).get("0") == "ALARM":
                     # Setup the response data
                     response_data.set("MessageName", "AlarmStopReport")
+                    response_data.set(
+                        "ReturnMessage",
+                        self._build_alarm_return_message(self.meas_out_pd),
+                    )
                     # response_data["MessageName"]["0"] = "AlarmStopReport"
                     # Grafana UI show red
                     self.pallet_status = 2

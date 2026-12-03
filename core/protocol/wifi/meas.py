@@ -4,7 +4,7 @@ import pytz
 
 # User define code
 import random
-from datetime import datetime
+from datetime import datetime, timezone
 import time
 import struct
 import os
@@ -23,7 +23,16 @@ ChInSeries = 6
 
 
 class meas_api:
-    def __init__(self, vars, db_out, influxdb_obj, mssql_obj, sbid, shid):
+    def __init__(
+        self,
+        vars,
+        db_out,
+        influxdb_obj,
+        mssql_obj,
+        sbid,
+        shid,
+        alarm_mssql_obj=None,
+    ):
         sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         from balps.log_mgr import logging_api
 
@@ -48,6 +57,13 @@ class meas_api:
             self.logging = self.logger.get_logger()  # Create influxdb and mssql object
             self.influxdb_obj = influxdb_obj
             self.mssql_obj = mssql_obj
+            self.alarm_mssql_obj = alarm_mssql_obj
+            # One UUID is generated for the lifetime of this FlowControl
+            # Task. A new Task creates a new meas_api instance and therefore
+            # receives a new UUID based on its SerialBoard and current UTC.
+            from balps.mssql_mgr import generate_alarm_uuid
+
+            self.alarm_uuid = generate_alarm_uuid(sbid)
             self.sbid = sbid
             self.shid = shid
             if not vars:
@@ -71,6 +87,110 @@ class meas_api:
             self.last_time = time.time()
         except Exception:
             self.influxdb_obj.write_log_influxdb("ERROR", f"Measurement method initialization failed {self.sbid}\n{self.logger.get_slim_error_log()}", self.sbid)
+
+    @staticmethod
+    def _alarm_text(value):
+        """Convert a scalar AlarmMonitor value to a clean string."""
+        if value is None:
+            return ""
+        try:
+            if pd.isna(value):
+                return ""
+        except (TypeError, ValueError):
+            pass
+        return str(value).strip()
+
+    @classmethod
+    def _alarm_pipe(cls, values):
+        """Join repeated AlarmData values without changing their order."""
+        return "|".join(cls._alarm_text(value) for value in values)
+
+    @classmethod
+    def _alarm_first(cls, frame, column):
+        if column not in frame.columns or frame.empty:
+            return None
+        return frame.iloc[0][column]
+
+    @staticmethod
+    def _alarm_int(value):
+        try:
+            if value is None or pd.isna(value):
+                return None
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _alarm_float(value):
+        try:
+            if value is None or pd.isna(value):
+                return None
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _alarm_datetime(value):
+        if value is None:
+            return None
+        if isinstance(value, pd.Timestamp):
+            value = value.to_pydatetime()
+        try:
+            if pd.isna(value):
+                return None
+        except (TypeError, ValueError):
+            pass
+        if not isinstance(value, datetime):
+            return value
+
+        # SQL Server datetime2 has no timezone metadata.  Store a naive UTC
+        # datetime so AlarmMonitor remains consistent across hosts.
+        if value.tzinfo is None:
+            value = tz.localize(value)
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+    @classmethod
+    def build_alarm_monitor_record(cls, monitor_data):
+        """Collapse the six AlarmData rows into one AlarmMonitor row.
+
+        The fields that are indexed by position (QRCode, voltage,
+        temperature, and cell error data) are joined with ``|``.  Values
+        shared by every position are taken from the first row.  Wire voltage
+        is read once from the first row because it describes five wire
+        channels rather than six cell positions.
+        """
+        frame = monitor_data.copy() if isinstance(monitor_data, pd.DataFrame) else pd.DataFrame(monitor_data)
+        if frame.empty:
+            return None
+
+        first = frame.iloc[0]
+        wire_voltage_columns = [f"wire_voltage_{index}" for index in range(1, 6)]
+        wire_voltage = cls._alarm_pipe(
+            first.get(column) for column in wire_voltage_columns
+        )
+
+        return {
+            "serialboard_id": cls._alarm_text(first.get("serialboard_id")),
+            "storehouse_id": cls._alarm_int(first.get("storehouse_id")),
+            "pallet_position": cls._alarm_text(first.get("pallet_position")),
+            "alarm_datetime": cls._alarm_datetime(first.get("datetime")),
+            "status": cls._alarm_int(first.get("status")),
+            "position_id": cls._alarm_pipe(frame.get("position_id", [])),
+            "qrcode": cls._alarm_pipe(frame.get("qrcode", [])),
+            "return_code": cls._alarm_text(first.get("return_code")),
+            "voltage": cls._alarm_pipe(frame.get("voltage", [])),
+            "temperature": cls._alarm_pipe(frame.get("temperature", [])),
+            "current": cls._alarm_float(first.get("current")),
+            "protectboard_id": cls._alarm_text(first.get("protectboard_id")),
+            "error_code": cls._alarm_pipe(frame.get("error_code", [])),
+            "error_value": cls._alarm_pipe(frame.get("error_value", [])),
+            "wire_voltage": wire_voltage,
+            "wire_voltage_status": cls._alarm_pipe(
+                frame.get("wire_voltage_status", [])
+            ),
+            "error_code_curr": cls._alarm_text(first.get("error_code_curr")),
+            "error_value_curr": cls._alarm_float(first.get("error_value_curr")),
+        }
 
     # def set_disconnect_times(self):
     #     self.disconnect_times = 20
@@ -277,6 +397,18 @@ class meas_api:
                             # Merge measurement data
                             monitor_data.append(self.data_reorganization(meas_map_res, data, idx, position_value_to_key, sorted_position_values))
 
+                        alarm_monitor_record = self.build_alarm_monitor_record(
+                            pd.DataFrame(monitor_data)
+                        )
+                        if self.alarm_mssql_obj is None:
+                            raise RuntimeError(
+                                "BALPS_ALARM connection is not configured"
+                            )
+                        self.alarm_mssql_obj.upsert_alarm_monitor(
+                            alarm_monitor_record,
+                            alarm_uuid=self.alarm_uuid,
+                        )
+
                         # current_position = 7
                         # if current_position in position_value_to_key:
                         #     if data.get("ErrorCode", {}).get(position_value_to_key[current_position]) in ("OC", "UC"):
@@ -285,7 +417,8 @@ class meas_api:
 
                         self.influxdb_obj.write_json_influxdb("INFO", "[AlarmAckESP]\n" + self.influxdb_obj.reformat_json_horizontal(response), "request", self.sbid, "AlarmAckESP")
                         self.influxdb_obj.write_json_influxdb("INFO", "[AlarmData]\n" + self.influxdb_obj.format_df_mixed(pd.DataFrame(monitor_data)), "request", self.sbid, "AlarmData")
-                        # self.influxdb_obj.write_json_influxdb("INFO",json.dumps(response, indent=4))
+                        # Preserve the original InfluxDB alarm records
+                        # alongside the MSSQL snapshot.
                         # send_data = json.dumps(response).encode("utf-8")
                         # conn_obj.settimeout(1)
                         # conn_obj.sendall(struct.pack(">I", len(send_data)) + send_data)
@@ -543,12 +676,24 @@ class meas_api:
             ]
 
             error_pairs = []
+            abnormal_start = None
 
-            for i in range(len(abnormal)):
-                if abnormal[i]:
-                    error_pairs.append(
-                        f"[CH{i + 1},CH{i + 2} NG] "
+            # Merge adjacent abnormal wire pairs into one channel group.
+            # For example, CH1-CH2, CH2-CH3 and CH3-CH4 become
+            # [CH1|CH2|CH3|CH4 NG].
+            for i, is_abnormal in enumerate(abnormal + [False]):
+                if is_abnormal:
+                    if abnormal_start is None:
+                        abnormal_start = i
+                    continue
+
+                if abnormal_start is not None:
+                    channels = "|".join(
+                        f"CH{channel}"
+                        for channel in range(abnormal_start + 1, i + 2)
                     )
+                    error_pairs.append(f"[{channels} NG]")
+                    abnormal_start = None
 
             result[self.db_out[0]["field"][12]] = (
                 " ".join(error_pairs)

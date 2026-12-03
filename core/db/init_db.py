@@ -9,6 +9,8 @@ import balps.mssql_mgr
 
 
 class init_db:
+    DATABASE_NAMES = ("BALPS", "BALPS_ALARM")
+
     def __init__(self):
         sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         from balps.log_mgr import logging_api
@@ -46,64 +48,75 @@ class init_db:
             with engine.connect().execution_options(
                 isolation_level="AUTOCOMMIT"
             ) as conn:
-                exists = conn.scalar(text("SELECT DB_ID(N'BALPS')"))
+                data_dir = conn.scalar(text(
+                    "SELECT CONVERT(nvarchar(4000), "
+                    "SERVERPROPERTY('InstanceDefaultDataPath'))"
+                ))
 
-                if exists is None:
-                    data_dir = conn.scalar(text(
-                        "SELECT CONVERT(nvarchar(4000), "
-                        "SERVERPROPERTY('InstanceDefaultDataPath'))"
-                    ))
+                log_dir = conn.scalar(text(
+                    "SELECT CONVERT(nvarchar(4000), "
+                    "SERVERPROPERTY('InstanceDefaultLogPath'))"
+                ))
 
-                    log_dir = conn.scalar(text(
-                        "SELECT CONVERT(nvarchar(4000), "
-                        "SERVERPROPERTY('InstanceDefaultLogPath'))"
-                    ))
+                if not data_dir:
+                    raise RuntimeError("Not found SQL Server data path")
 
-                    if not data_dir:
-                        raise RuntimeError("Not found SQL Server data path")
+                if not log_dir:
+                    log_dir = data_dir
 
-                    if not log_dir:
-                        log_dir = data_dir
+                for database_name in self.DATABASE_NAMES:
+                    exists = conn.scalar(
+                        text("SELECT DB_ID(:database_name)"),
+                        {"database_name": database_name},
+                    )
+
+                    if exists is not None:
+                        self.logging.info(
+                            f"{database_name} database already exists"
+                        )
+                        continue
 
                     timestamp = datetime.now().strftime(
                         "%Y%m%d_%H%M%S_%f"
                     )
-
+                    logical_name = f"{database_name}_{timestamp}"
                     data_file = os.path.join(
                         data_dir.rstrip("\\/"),
-                        f"BALPS_{timestamp}.mdf"
+                        f"{logical_name}.mdf"
                     )
-
+                    log_logical_name = f"{logical_name}_log"
                     log_file = os.path.join(
                         log_dir.rstrip("\\/"),
-                        f"BALPS_{timestamp}_log.ldf"
+                        f"{log_logical_name}.ldf"
                     )
 
+                    # Database names are fixed constants above, not user input.
                     create_sql = f"""
-                    CREATE DATABASE [BALPS]
+                    CREATE DATABASE [{database_name}]
                     ON PRIMARY
                     (
-                        NAME = N'BALPS_{timestamp}',
+                        NAME = N'{logical_name}',
                         FILENAME = N'{data_file.replace("'", "''")}'
                     )
                     LOG ON
                     (
-                        NAME = N'BALPS_{timestamp}_log',
+                        NAME = N'{log_logical_name}',
                         FILENAME = N'{log_file.replace("'", "''")}'
                     )
                     """
 
                     conn.exec_driver_sql(create_sql)
-
                     self.logging.info(
-                        f"BALPS database created: {data_file}"
+                        f"{database_name} database created: {data_file}"
                     )
-                else:
-                    self.logging.info("BALPS database already exists")
 
             self.mssql_obj = balps.mssql_mgr.mssql_api(db="BALPS")
             self.mssql_obj.create_db_connect_pd()
-            self.logging.info("Connected to BALPS successfully")
+            self.alarm_mssql_obj = balps.mssql_mgr.mssql_api(
+                db="BALPS_ALARM"
+            )
+            self.alarm_mssql_obj.create_db_connect_pd()
+            self.logging.info("Connected to BALPS and BALPS_ALARM successfully")
 
         except Exception:
             self.logging.error(
@@ -288,6 +301,182 @@ class init_db:
             ]
 
             self.mssql_obj.create_db_table(queries)
+
+            alarm_mssql_obj = getattr(self, "alarm_mssql_obj", None)
+            if alarm_mssql_obj is None:
+                alarm_mssql_obj = balps.mssql_mgr.mssql_api(
+                    db="BALPS_ALARM"
+                )
+                alarm_mssql_obj.create_db_connect_pd()
+                self.alarm_mssql_obj = alarm_mssql_obj
+
+            alarm_queries = [
+                """
+                /* Migrate the AlarmMonitor layout created by older builds. */
+                IF EXISTS (
+                    SELECT *
+                    FROM sys.tables
+                    WHERE name = 'AlarmMonitor'
+                      AND schema_id = SCHEMA_ID('dbo')
+                )
+                BEGIN
+                    IF EXISTS (
+                        SELECT *
+                        FROM sys.columns
+                        WHERE object_id = OBJECT_ID(N'[dbo].[AlarmMonitor]')
+                          AND name = 'alarm_uuid'
+                          AND TYPE_NAME(user_type_id) = 'uniqueidentifier'
+                    )
+                    BEGIN
+                        ALTER TABLE [dbo].[AlarmMonitor]
+                            ADD [alarm_uuid_new] [varchar](16) NULL;
+
+                        UPDATE [dbo].[AlarmMonitor]
+                        SET [alarm_uuid_new] =
+                            CONVERT(char(8), COALESCE([alarm_datetime], GETDATE()), 112)
+                            + RIGHT(
+                                '00000000' +
+                                CONVERT(varchar(20), ABS(CONVERT(bigint, CHECKSUM(NEWID())))),
+                                8
+                            );
+
+                        DECLARE @alarm_uuid_default sysname;
+                        DECLARE @drop_constraint_sql nvarchar(512);
+                        SELECT @alarm_uuid_default = dc.name
+                        FROM sys.default_constraints AS dc
+                        INNER JOIN sys.columns AS c
+                            ON c.object_id = dc.parent_object_id
+                           AND c.column_id = dc.parent_column_id
+                        WHERE dc.parent_object_id = OBJECT_ID(N'[dbo].[AlarmMonitor]')
+                          AND c.name = 'alarm_uuid';
+
+                        IF @alarm_uuid_default IS NOT NULL
+                        BEGIN
+                            SET @drop_constraint_sql =
+                                N'ALTER TABLE [dbo].[AlarmMonitor] DROP CONSTRAINT '
+                                + QUOTENAME(@alarm_uuid_default);
+                            EXEC sys.sp_executesql @drop_constraint_sql;
+                        END
+
+                        ALTER TABLE [dbo].[AlarmMonitor]
+                            DROP COLUMN [alarm_uuid];
+
+                        EXEC sp_rename
+                            N'[dbo].[AlarmMonitor].[alarm_uuid_new]',
+                            N'alarm_uuid',
+                            N'COLUMN';
+
+                        ALTER TABLE [dbo].[AlarmMonitor]
+                            ALTER COLUMN [alarm_uuid] [varchar](16) NOT NULL;
+                    END
+
+                    IF COL_LENGTH(N'dbo.AlarmMonitor', N'datetime') IS NOT NULL
+                        ALTER TABLE [dbo].[AlarmMonitor] DROP COLUMN [datetime];
+
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [alarm_datetime] [datetime2](7) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [storehouse_id] [int] NOT NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [pallet_position] [varchar](8) NOT NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [serialboard_id] [varchar](16) NOT NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [position_id] [nvarchar](32) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [status] [bigint] NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [qrcode] [nvarchar](128) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [return_code] [nvarchar](16) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [voltage] [nvarchar](64) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [temperature] [nvarchar](64) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [current] [decimal](12,3) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [protectboard_id] [varchar](16) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [error_code] [nvarchar](32) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [error_value] [nvarchar](128) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [wire_voltage] [nvarchar](64) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [wire_voltage_status] [nvarchar](128) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [error_code_curr] [varchar](8) NULL;
+                    ALTER TABLE [dbo].[AlarmMonitor]
+                        ALTER COLUMN [error_value_curr] [decimal](12,3) NULL;
+                END
+                """,
+                """
+                IF NOT EXISTS (
+                    SELECT *
+                    FROM sys.tables
+                    WHERE name = 'AlarmMonitor'
+                      AND schema_id = SCHEMA_ID('dbo')
+                )
+                BEGIN
+                    CREATE TABLE [dbo].[AlarmMonitor](
+                        [alarm_id] [bigint] IDENTITY(1,1) NOT NULL,
+                        [alarm_uuid] [varchar](16) NOT NULL,
+                        [alarm_datetime] [datetime2](7) NULL,
+                        [storehouse_id] [int] NOT NULL,
+                        [pallet_position] [varchar](8) NOT NULL,
+                        [serialboard_id] [varchar](16) NOT NULL,
+                        [position_id] [nvarchar](32) NULL,
+                        [status] [bigint] NULL,
+                        [qrcode] [nvarchar](128) NULL,
+                        [return_code] [nvarchar](16) NULL,
+                        [voltage] [nvarchar](64) NULL,
+                        [temperature] [nvarchar](64) NULL,
+                        [current] [decimal](12,3) NULL,
+                        [protectboard_id] [varchar](16) NULL,
+                        [error_code] [nvarchar](32) NULL,
+                        [error_value] [nvarchar](128) NULL,
+                        [wire_voltage] [nvarchar](64) NULL,
+                        [wire_voltage_status] [nvarchar](128) NULL,
+                        [error_code_curr] [varchar](8) NULL,
+                        [error_value_curr] [decimal](12,3) NULL,
+                        CONSTRAINT [PK_AlarmMonitor]
+                            PRIMARY KEY CLUSTERED ([alarm_id] ASC)
+                    ) ON [PRIMARY]
+                END
+
+                IF EXISTS (
+                    SELECT *
+                    FROM sys.indexes
+                    WHERE name = 'UX_AlarmMonitor_SerialBoardID'
+                      AND object_id = OBJECT_ID(N'[dbo].[AlarmMonitor]')
+                )
+                DROP INDEX [UX_AlarmMonitor_SerialBoardID]
+                    ON [dbo].[AlarmMonitor]
+
+                IF NOT EXISTS (
+                    SELECT *
+                    FROM sys.indexes
+                    WHERE name = 'IX_AlarmMonitor_SerialBoardID'
+                      AND object_id = OBJECT_ID(N'[dbo].[AlarmMonitor]')
+                )
+                CREATE NONCLUSTERED INDEX
+                    [IX_AlarmMonitor_SerialBoardID]
+                    ON [dbo].[AlarmMonitor] ([serialboard_id] ASC)
+
+                IF NOT EXISTS (
+                    SELECT *
+                    FROM sys.indexes
+                    WHERE name = 'UX_AlarmMonitor_AlarmUUID'
+                      AND object_id = OBJECT_ID(N'[dbo].[AlarmMonitor]')
+                )
+                CREATE UNIQUE NONCLUSTERED INDEX
+                    [UX_AlarmMonitor_AlarmUUID]
+                    ON [dbo].[AlarmMonitor] ([alarm_uuid] ASC)
+                """,
+            ]
+            if not alarm_mssql_obj.create_db_table(alarm_queries):
+                raise RuntimeError("AlarmMonitor schema initialization failed")
             self.logging.info("create_tables successfull")
         except Exception:
             self.logging.error(f"create_tables failed\n{self.logger.get_slim_error_log()}")
