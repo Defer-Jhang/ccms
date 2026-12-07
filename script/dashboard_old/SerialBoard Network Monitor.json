@@ -1,0 +1,2497 @@
+﻿{
+    "__inputs":  [
+                     {
+                         "name":  "DS_INFLUXDB",
+                         "label":  "InfluxDB",
+                         "description":  "",
+                         "type":  "datasource",
+                         "pluginId":  "influxdb",
+                         "pluginName":  "InfluxDB"
+                     },
+                     {
+                         "name":  "DS_MSSQL",
+                         "label":  "MSSQL",
+                         "description":  "",
+                         "type":  "datasource",
+                         "pluginId":  "mssql",
+                         "pluginName":  "Microsoft SQL Server"
+                     }
+                 ],
+    "annotations":  {
+                        "list":  [
+                                     {
+                                         "builtIn":  1,
+                                         "datasource":  {
+                                                            "type":  "grafana",
+                                                            "uid":  "-- Grafana --"
+                                                        },
+                                         "enable":  true,
+                                         "hide":  true,
+                                         "iconColor":  "rgba(0, 211, 255, 1)",
+                                         "name":  "Annotations \u0026 Alerts",
+                                         "type":  "dashboard"
+                                     }
+                                 ]
+                    },
+    "editable":  true,
+    "fiscalYearStartMonth":  0,
+    "graphTooltip":  0,
+    "id":  null,
+    "links":  [
+
+              ],
+    "panels":  [
+                   {
+                       "gridPos":  {
+                                       "h":  1,
+                                       "w":  24,
+                                       "x":  0,
+                                       "y":  0
+                                   },
+                       "id":  24,
+                       "title":  "Row title",
+                       "type":  "row"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  0,
+                                       "y":  1
+                                   },
+                       "id":  21,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "rssi",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "rssi"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  0,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  4,
+                                       "y":  1
+                                   },
+                       "id":  9,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "heartbeattxcount",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "heartbeattxcount"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  8,
+                                       "y":  1
+                                   },
+                       "id":  10,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "heartbeatlosscount",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "heartbeatlosscount"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  0,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  12,
+                                       "y":  1
+                                   },
+                       "id":  12,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "heartbeattrttmaxms",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "heartbeattrttmaxms"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "default":  false,
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  0,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  80
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "unit":  "short"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  16,
+                                       "y":  1
+                                   },
+                       "id":  11,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "heartbeatlastrttms",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "heartbeatlastrttms"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  20,
+                                       "y":  1
+                                   },
+                       "id":  13,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "heatbeattimeoutflag",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "heatbeattimeoutflag"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "collapsed":  true,
+                       "gridPos":  {
+                                       "h":  1,
+                                       "w":  24,
+                                       "x":  0,
+                                       "y":  5
+                                   },
+                       "id":  25,
+                       "panels":  [
+
+                                  ],
+                       "title":  "Row title",
+                       "type":  "row"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "max":  10,
+                                                            "min":  0,
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  0,
+                                       "y":  6
+                                   },
+                       "id":  7,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "socketstdisconn",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "socketstdisconn"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  4,
+                                       "y":  6
+                                   },
+                       "id":  8,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "socketltdisconn",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "socketltdisconn"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  8,
+                                       "y":  6
+                                   },
+                       "id":  18,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "socketreconnavgms",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "socketreconnavgms"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  12,
+                                       "y":  6
+                                   },
+                       "id":  17,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "socketreconnlastms",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "socketreconnlastms"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  16,
+                                       "y":  6
+                                   },
+                       "id":  19,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "socketreconnmaxms",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "socketreconnmaxms"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  20,
+                                       "y":  6
+                                   },
+                       "id":  20,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "socketreconntimes",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "socketreconntimes"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "gridPos":  {
+                                       "h":  1,
+                                       "w":  24,
+                                       "x":  0,
+                                       "y":  10
+                                   },
+                       "id":  23,
+                       "title":  "Wifi",
+                       "type":  "row"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "max":  10,
+                                                            "min":  0,
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  0,
+                                       "y":  11
+                                   },
+                       "id":  5,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "wifistdisconn",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "wifistdisconn"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "max":  10,
+                                                            "min":  0,
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  4,
+                                       "y":  11
+                                   },
+                       "id":  6,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "wifiltdisconn",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "wifiltdisconn"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  8,
+                                       "y":  11
+                                   },
+                       "id":  15,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "wifireconnavgms",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "wifireconnavgms"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  12,
+                                       "y":  11
+                                   },
+                       "id":  16,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "wifireconntimes",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "wifireconntimes"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "datasource",
+                                          "uid":  "-- Dashboard --"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "palette-classic"
+                                                                      },
+                                                            "custom":  {
+                                                                           "axisBorderShow":  false,
+                                                                           "axisCenteredZero":  false,
+                                                                           "axisColorMode":  "text",
+                                                                           "axisLabel":  "",
+                                                                           "axisPlacement":  "auto",
+                                                                           "barAlignment":  0,
+                                                                           "barWidthFactor":  0.6,
+                                                                           "drawStyle":  "line",
+                                                                           "fillOpacity":  5,
+                                                                           "gradientMode":  "none",
+                                                                           "hideFrom":  {
+                                                                                            "legend":  false,
+                                                                                            "tooltip":  false,
+                                                                                            "viz":  false
+                                                                                        },
+                                                                           "insertNulls":  false,
+                                                                           "lineInterpolation":  "linear",
+                                                                           "lineWidth":  1,
+                                                                           "pointSize":  5,
+                                                                           "scaleDistribution":  {
+                                                                                                     "type":  "linear"
+                                                                                                 },
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  false,
+                                                                           "stacking":  {
+                                                                                            "group":  "A",
+                                                                                            "mode":  "none"
+                                                                                        },
+                                                                           "thresholdsStyle":  {
+                                                                                                   "mode":  "off"
+                                                                                               }
+                                                                       },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  16,
+                                       "y":  11
+                                   },
+                       "id":  14,
+                       "options":  {
+                                       "legend":  {
+                                                      "calcs":  [
+
+                                                                ],
+                                                      "displayMode":  "list",
+                                                      "placement":  "bottom",
+                                                      "showLegend":  false
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "single",
+                                                       "sort":  "none"
+                                                   }
+                                   },
+                       "pluginVersion":  "11.2.0",
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "datasource",
+                                                              "uid":  "-- Dashboard --"
+                                                          },
+                                           "panelId":  1,
+                                           "refId":  "A"
+                                       }
+                                   ],
+                       "title":  "wifireconnlastms",
+                       "transformations":  [
+                                               {
+                                                   "id":  "filterFieldsByName",
+                                                   "options":  {
+                                                                   "include":  {
+                                                                                   "names":  [
+                                                                                                 "Time",
+                                                                                                 "_time",
+                                                                                                 "wifireconnlastms"
+                                                                                             ]
+                                                                               }
+                                                               }
+                                               }
+                                           ],
+                       "type":  "timeseries"
+                   },
+                   {
+                       "collapsed":  true,
+                       "gridPos":  {
+                                       "h":  1,
+                                       "w":  24,
+                                       "x":  0,
+                                       "y":  15
+                                   },
+                       "id":  22,
+                       "panels":  [
+                                      {
+                                          "datasource":  {
+                                                             "type":  "datasource",
+                                                             "uid":  "-- Dashboard --"
+                                                         },
+                                          "fieldConfig":  {
+                                                              "defaults":  {
+                                                                               "color":  {
+                                                                                             "mode":  "palette-classic"
+                                                                                         },
+                                                                               "custom":  {
+                                                                                              "axisBorderShow":  false,
+                                                                                              "axisCenteredZero":  false,
+                                                                                              "axisColorMode":  "text",
+                                                                                              "axisLabel":  "",
+                                                                                              "axisPlacement":  "auto",
+                                                                                              "barAlignment":  0,
+                                                                                              "barWidthFactor":  0.6,
+                                                                                              "drawStyle":  "line",
+                                                                                              "fillOpacity":  0,
+                                                                                              "gradientMode":  "none",
+                                                                                              "hideFrom":  {
+                                                                                                               "legend":  false,
+                                                                                                               "tooltip":  false,
+                                                                                                               "viz":  false
+                                                                                                           },
+                                                                                              "insertNulls":  false,
+                                                                                              "lineInterpolation":  "linear",
+                                                                                              "lineWidth":  1,
+                                                                                              "pointSize":  5,
+                                                                                              "scaleDistribution":  {
+                                                                                                                        "type":  "linear"
+                                                                                                                    },
+                                                                                              "showPoints":  "never",
+                                                                                              "spanNulls":  false,
+                                                                                              "stacking":  {
+                                                                                                               "group":  "A",
+                                                                                                               "mode":  "none"
+                                                                                                           },
+                                                                                              "thresholdsStyle":  {
+                                                                                                                      "mode":  "off"
+                                                                                                                  }
+                                                                                          },
+                                                                               "mappings":  [
+
+                                                                                            ],
+                                                                               "thresholds":  {
+                                                                                                  "mode":  "absolute",
+                                                                                                  "steps":  [
+                                                                                                                {
+                                                                                                                    "color":  "green",
+                                                                                                                    "value":  null
+                                                                                                                }
+                                                                                                            ]
+                                                                                              }
+                                                                           },
+                                                              "overrides":  [
+
+                                                                            ]
+                                                          },
+                                          "gridPos":  {
+                                                          "h":  5,
+                                                          "w":  4,
+                                                          "x":  0,
+                                                          "y":  16
+                                                      },
+                                          "id":  2,
+                                          "options":  {
+                                                          "legend":  {
+                                                                         "calcs":  [
+
+                                                                                   ],
+                                                                         "displayMode":  "list",
+                                                                         "placement":  "bottom",
+                                                                         "showLegend":  false
+                                                                     },
+                                                          "tooltip":  {
+                                                                          "mode":  "single",
+                                                                          "sort":  "none"
+                                                                      }
+                                                      },
+                                          "pluginVersion":  "11.2.0",
+                                          "targets":  [
+                                                          {
+                                                              "datasource":  {
+                                                                                 "type":  "datasource",
+                                                                                 "uid":  "-- Dashboard --"
+                                                                             },
+                                                              "panelId":  1,
+                                                              "refId":  "A"
+                                                          }
+                                                      ],
+                                          "title":  "fetstate",
+                                          "transformations":  [
+                                                                  {
+                                                                      "id":  "filterFieldsByName",
+                                                                      "options":  {
+                                                                                      "include":  {
+                                                                                                      "names":  [
+                                                                                                                    "Time",
+                                                                                                                    "_time",
+                                                                                                                    "fetstate"
+                                                                                                                ]
+                                                                                                  }
+                                                                                  }
+                                                                  }
+                                                              ],
+                                          "type":  "timeseries"
+                                      },
+                                      {
+                                          "datasource":  {
+                                                             "type":  "datasource",
+                                                             "uid":  "-- Dashboard --"
+                                                         },
+                                          "fieldConfig":  {
+                                                              "defaults":  {
+                                                                               "color":  {
+                                                                                             "mode":  "palette-classic"
+                                                                                         },
+                                                                               "custom":  {
+                                                                                              "axisBorderShow":  false,
+                                                                                              "axisCenteredZero":  false,
+                                                                                              "axisColorMode":  "text",
+                                                                                              "axisLabel":  "",
+                                                                                              "axisPlacement":  "auto",
+                                                                                              "barAlignment":  0,
+                                                                                              "barWidthFactor":  0.6,
+                                                                                              "drawStyle":  "line",
+                                                                                              "fillOpacity":  5,
+                                                                                              "gradientMode":  "none",
+                                                                                              "hideFrom":  {
+                                                                                                               "legend":  false,
+                                                                                                               "tooltip":  false,
+                                                                                                               "viz":  false
+                                                                                                           },
+                                                                                              "insertNulls":  false,
+                                                                                              "lineInterpolation":  "linear",
+                                                                                              "lineWidth":  1,
+                                                                                              "pointSize":  5,
+                                                                                              "scaleDistribution":  {
+                                                                                                                        "type":  "linear"
+                                                                                                                    },
+                                                                                              "showPoints":  "never",
+                                                                                              "spanNulls":  false,
+                                                                                              "stacking":  {
+                                                                                                               "group":  "A",
+                                                                                                               "mode":  "none"
+                                                                                                           },
+                                                                                              "thresholdsStyle":  {
+                                                                                                                      "mode":  "off"
+                                                                                                                  }
+                                                                                          },
+                                                                               "mappings":  [
+
+                                                                                            ],
+                                                                               "max":  10,
+                                                                               "min":  0,
+                                                                               "thresholds":  {
+                                                                                                  "mode":  "absolute",
+                                                                                                  "steps":  [
+                                                                                                                {
+                                                                                                                    "color":  "green",
+                                                                                                                    "value":  null
+                                                                                                                }
+                                                                                                            ]
+                                                                                              }
+                                                                           },
+                                                              "overrides":  [
+
+                                                                            ]
+                                                          },
+                                          "gridPos":  {
+                                                          "h":  5,
+                                                          "w":  4,
+                                                          "x":  4,
+                                                          "y":  16
+                                                      },
+                                          "id":  3,
+                                          "options":  {
+                                                          "legend":  {
+                                                                         "calcs":  [
+
+                                                                                   ],
+                                                                         "displayMode":  "list",
+                                                                         "placement":  "bottom",
+                                                                         "showLegend":  false
+                                                                     },
+                                                          "tooltip":  {
+                                                                          "mode":  "single",
+                                                                          "sort":  "none"
+                                                                      }
+                                                      },
+                                          "pluginVersion":  "11.2.0",
+                                          "targets":  [
+                                                          {
+                                                              "datasource":  {
+                                                                                 "type":  "datasource",
+                                                                                 "uid":  "-- Dashboard --"
+                                                                             },
+                                                              "panelId":  1,
+                                                              "refId":  "A"
+                                                          }
+                                                      ],
+                                          "title":  "fuse",
+                                          "transformations":  [
+                                                                  {
+                                                                      "id":  "filterFieldsByName",
+                                                                      "options":  {
+                                                                                      "include":  {
+                                                                                                      "names":  [
+                                                                                                                    "Time",
+                                                                                                                    "_time",
+                                                                                                                    "fuse"
+                                                                                                                ]
+                                                                                                  }
+                                                                                  }
+                                                                  }
+                                                              ],
+                                          "type":  "timeseries"
+                                      },
+                                      {
+                                          "datasource":  {
+                                                             "type":  "datasource",
+                                                             "uid":  "-- Dashboard --"
+                                                         },
+                                          "description":  "afe ÃÂ¦ÃÂÃÂ¯ÃÂ¥ÃÂ­ÃÂÃÂ¤ÃÂ¸ÃÂ²ÃÂ¦ÃÂ¬ÃÂÃÂ¤ÃÂ½ÃÂÃÂ¯ÃÂ¼ÃÂÃÂ¤ÃÂ½ÃÂ¿ÃÂ§ÃÂÃÂ¨ State timeline ÃÂ¤ÃÂ¿ÃÂÃÂ§ÃÂÃÂÃÂ¥ÃÂÃÂÃÂ¥ÃÂ§ÃÂÃÂ§ÃÂÃÂÃÂ¦ÃÂ\u0085ÃÂÃÂ¥ÃÂÃÂ¼ÃÂ£ÃÂÃÂ",
+                                          "fieldConfig":  {
+                                                              "defaults":  {
+                                                                               "color":  {
+                                                                                             "mode":  "continuous-GrYlRd"
+                                                                                         },
+                                                                               "custom":  {
+                                                                                              "fillOpacity":  70,
+                                                                                              "hideFrom":  {
+                                                                                                               "legend":  false,
+                                                                                                               "tooltip":  false,
+                                                                                                               "viz":  false
+                                                                                                           },
+                                                                                              "insertNulls":  false,
+                                                                                              "lineWidth":  0,
+                                                                                              "spanNulls":  false
+                                                                                          },
+                                                                               "mappings":  [
+
+                                                                                            ],
+                                                                               "thresholds":  {
+                                                                                                  "mode":  "absolute",
+                                                                                                  "steps":  [
+                                                                                                                {
+                                                                                                                    "color":  "green",
+                                                                                                                    "value":  null
+                                                                                                                },
+                                                                                                                {
+                                                                                                                    "color":  "red",
+                                                                                                                    "value":  80
+                                                                                                                }
+                                                                                                            ]
+                                                                                              }
+                                                                           },
+                                                              "overrides":  [
+
+                                                                            ]
+                                                          },
+                                          "gridPos":  {
+                                                          "h":  9,
+                                                          "w":  16,
+                                                          "x":  0,
+                                                          "y":  21
+                                                      },
+                                          "id":  4,
+                                          "options":  {
+                                                          "alignValue":  "center",
+                                                          "legend":  {
+                                                                         "displayMode":  "list",
+                                                                         "placement":  "bottom",
+                                                                         "showLegend":  true
+                                                                     },
+                                                          "mergeValues":  true,
+                                                          "rowHeight":  0.9,
+                                                          "showValue":  "auto",
+                                                          "tooltip":  {
+                                                                          "mode":  "single",
+                                                                          "sort":  "none"
+                                                                      }
+                                                      },
+                                          "pluginVersion":  "11.2.0",
+                                          "targets":  [
+                                                          {
+                                                              "datasource":  {
+                                                                                 "type":  "datasource",
+                                                                                 "uid":  "-- Dashboard --"
+                                                                             },
+                                                              "panelId":  1,
+                                                              "refId":  "A"
+                                                          }
+                                                      ],
+                                          "title":  "afe",
+                                          "transformations":  [
+                                                                  {
+                                                                      "id":  "filterFieldsByName",
+                                                                      "options":  {
+                                                                                      "include":  {
+                                                                                                      "names":  [
+                                                                                                                    "Time",
+                                                                                                                    "_time",
+                                                                                                                    "afe"
+                                                                                                                ]
+                                                                                                  }
+                                                                                  }
+                                                                  }
+                                                              ],
+                                          "type":  "state-timeline"
+                                      },
+                                      {
+                                          "datasource":  {
+                                                             "type":  "influxdb",
+                                                             "uid":  "${DS_INFLUXDB}"
+                                                         },
+                                          "description":  "ÃÂ¥ÃÂ\u0085ÃÂ±ÃÂ§ÃÂÃÂ¨ InfluxDB ÃÂ¦ÃÂÃÂ¥ÃÂ¨ÃÂ©ÃÂ¢ÃÂ¯ÃÂ¼ÃÂÃÂ¤ÃÂ¸ÃÂÃÂ¦ÃÂÃÂ¹ÃÂ¦ÃÂ¬ÃÂÃÂ¤ÃÂ½ÃÂÃÂ¥ÃÂÃÂÃÂ¨ÃÂ¡ÃÂ¨ÃÂ©ÃÂÃÂÃÂ©ÃÂÃÂ Dashboard data source ÃÂ©ÃÂÃÂÃÂ§ÃÂÃÂ¨ÃÂ§ÃÂµÃÂÃÂ¦ÃÂÃÂÃÂ£ÃÂÃÂ",
+                                          "fieldConfig":  {
+                                                              "defaults":  {
+                                                                               "custom":  {
+                                                                                              "align":  "auto",
+                                                                                              "cellOptions":  {
+                                                                                                                  "type":  "auto"
+                                                                                                              },
+                                                                                              "inspect":  false
+                                                                                          },
+                                                                               "mappings":  [
+
+                                                                                            ],
+                                                                               "thresholds":  {
+                                                                                                  "mode":  "absolute",
+                                                                                                  "steps":  [
+                                                                                                                {
+                                                                                                                    "color":  "green",
+                                                                                                                    "value":  null
+                                                                                                                },
+                                                                                                                {
+                                                                                                                    "color":  "red",
+                                                                                                                    "value":  80
+                                                                                                                }
+                                                                                                            ]
+                                                                                              }
+                                                                           },
+                                                              "overrides":  [
+
+                                                                            ]
+                                                          },
+                                          "gridPos":  {
+                                                          "h":  3,
+                                                          "w":  24,
+                                                          "x":  0,
+                                                          "y":  30
+                                                      },
+                                          "id":  1,
+                                          "options":  {
+                                                          "cellHeight":  "sm",
+                                                          "footer":  {
+                                                                         "countRows":  false,
+                                                                         "fields":  "",
+                                                                         "reducer":  [
+                                                                                         "sum"
+                                                                                     ],
+                                                                         "show":  false
+                                                                     },
+                                                          "showHeader":  true
+                                                      },
+                                          "pluginVersion":  "11.2.0",
+                                          "targets":  [
+                                                          {
+                                                              "datasource":  {
+                                                                                 "type":  "influxdb",
+                                                                                 "uid":  "${DS_INFLUXDB}"
+                                                                             },
+                                                              "query":  "from(bucket: \"${bucket}\")\n  |\u003e range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |\u003e filter(fn: (r) =\u003e r[\"_measurement\"] == \"${meas}\")\n  |\u003e map(fn: (r) =\u003e ({\n    r with\n    slot_key:\n      string(v: r.storehouse_id) + \"|\" +\n      string(v: r.pallet_position) + \"|\" +\n      string(v: r.position_id)\n  }))\n  |\u003e filter(fn: (r) =\u003e r.slot_key =~ /^${slot_key:regex}$/)\n  |\u003e filter(fn: (r) =\u003e r[\"_field\"] !~ /^(current|error_.*|protectboard_id|qrcode|serialboard_id|status|temperature|voltage|wire_.*)$/)\n  |\u003e aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)\n  |\u003e pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |\u003e sort(columns: [\"_time\"])",
+                                                              "refId":  "A"
+                                                          }
+                                                      ],
+                                          "title":  "ÃÂ¥ÃÂ\u0085ÃÂ±ÃÂ§ÃÂÃÂ¨ÃÂ©ÃÂÃÂÃÂ¦ÃÂ¸ÃÂ¬ÃÂ¨ÃÂ³ÃÂÃÂ¦ÃÂÃÂÃÂ¤ÃÂ¾ÃÂÃÂ¦ÃÂºÃÂ",
+                                          "type":  "table"
+                                      }
+                                  ],
+                       "title":  "Other",
+                       "type":  "row"
+                   }
+               ],
+    "refresh":  "5s",
+    "schemaVersion":  39,
+    "tags":  [
+                 "CCMS",
+                 "InfluxDB"
+             ],
+    "templating":  {
+                       "list":  [
+                                    {
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  "StoreHouseMeasData",
+                                                        "value":  "StoreHouseMeasData"
+                                                    },
+                                        "hide":  2,
+                                        "includeAll":  false,
+                                        "multi":  false,
+                                        "name":  "bucket",
+                                        "options":  [
+                                                        {
+                                                            "selected":  true,
+                                                            "text":  "StoreHouseMeasData",
+                                                            "value":  "StoreHouseMeasData"
+                                                        }
+                                                    ],
+                                        "query":  "StoreHouseMeasData",
+                                        "skipUrlSync":  false,
+                                        "type":  "custom"
+                                    },
+                                    {
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  "meas_data",
+                                                        "value":  "meas_data"
+                                                    },
+                                        "hide":  2,
+                                        "includeAll":  false,
+                                        "multi":  false,
+                                        "name":  "meas",
+                                        "options":  [
+                                                        {
+                                                            "selected":  true,
+                                                            "text":  "meas_data",
+                                                            "value":  "meas_data"
+                                                        }
+                                                    ],
+                                        "query":  "meas_data",
+                                        "skipUrlSync":  false,
+                                        "type":  "custom"
+                                    },
+                                    {
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "mssql",
+                                                           "uid":  "${DS_MSSQL}"
+                                                       },
+                                        "definition":  "SELECT DISTINCT\n    CAST(m.SerialBoardID AS nvarchar(100)) AS __text,\n    CAST(m.SerialBoardID AS nvarchar(100)) AS __value\nFROM [BALPS].[dbo].[MeasSessionIndex] AS m\nWHERE\n    m.SerialBoardID IS NOT NULL\n    AND LTRIM(RTRIM(m.SerialBoardID)) \u003c\u003e \u0027\u0027\n    AND m.StartTime \u003e= DATEADD(HOUR, -4, $__timeFrom())\n    AND m.StartTime \u003c= DATEADD(HOUR, 0, $__timeTo())\nORDER BY __text;",
+                                        "hide":  0,
+                                        "includeAll":  false,
+                                        "label":  "SerialBoardID",
+                                        "multi":  true,
+                                        "name":  "sb_id",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "SELECT DISTINCT\n    CAST(m.SerialBoardID AS nvarchar(100)) AS __text,\n    CAST(m.SerialBoardID AS nvarchar(100)) AS __value\nFROM [BALPS].[dbo].[MeasSessionIndex] AS m\nWHERE\n    m.SerialBoardID IS NOT NULL\n    AND LTRIM(RTRIM(m.SerialBoardID)) \u003c\u003e \u0027\u0027\n    AND m.StartTime \u003e= DATEADD(HOUR, -4, $__timeFrom())\n    AND m.StartTime \u003c= DATEADD(HOUR, 0, $__timeTo())\nORDER BY __text;",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  1,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "current":  {
+
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "mssql",
+                                                           "uid":  "${DS_MSSQL}"
+                                                       },
+                                        "definition":  "SELECT DISTINCT\n    CAST(m.ProtectBoardID AS nvarchar(100)) AS __text,\n    CAST(m.ProtectBoardID AS nvarchar(100)) AS __value\nFROM [BALPS].[dbo].[MeasSessionIndex] AS m\nWHERE\n    m.SerialBoardID = ${sb_id:sqlstring}\n    AND m.ProtectBoardID IS NOT NULL\n    AND LTRIM(RTRIM(m.ProtectBoardID)) \u003c\u003e \u0027\u0027\n    AND m.StartTime \u003e= DATEADD(HOUR, -4, $__timeFrom())\n    AND m.StartTime \u003c= DATEADD(HOUR, 0, $__timeTo())\nORDER BY __text;",
+                                        "hide":  0,
+                                        "includeAll":  false,
+                                        "label":  "ProtectBoardID",
+                                        "multi":  false,
+                                        "name":  "pb_id",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "SELECT DISTINCT\n    CAST(m.ProtectBoardID AS nvarchar(100)) AS __text,\n    CAST(m.ProtectBoardID AS nvarchar(100)) AS __value\nFROM [BALPS].[dbo].[MeasSessionIndex] AS m\nWHERE\n    m.SerialBoardID = ${sb_id:sqlstring}\n    AND m.ProtectBoardID IS NOT NULL\n    AND LTRIM(RTRIM(m.ProtectBoardID)) \u003c\u003e \u0027\u0027\n    AND m.StartTime \u003e= DATEADD(HOUR, -4, $__timeFrom())\n    AND m.StartTime \u003c= DATEADD(HOUR, 0, $__timeTo())\nORDER BY __text;",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  1,
+                                        "type":  "query"
+                                    },
+                                    {
+                                        "allValue":  ".*",
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  [
+                                                                     "All"
+                                                                 ],
+                                                        "value":  [
+                                                                      ".*"
+                                                                  ]
+                                                    },
+                                        "datasource":  {
+                                                           "type":  "mssql",
+                                                           "uid":  "${DS_MSSQL}"
+                                                       },
+                                        "definition":  "SELECT DISTINCT\n    CONCAT(\n        CAST(m.StoreHouseID AS varchar(20)), \u0027|\u0027,\n        CAST(m.PalletPosition AS varchar(20)), \u0027|\u0027,\n        CAST(m.PositionID AS varchar(20))\n    ) AS __text,\n    CONCAT(\n        CAST(m.StoreHouseID AS varchar(20)), \u0027|\u0027,\n        CAST(m.PalletPosition AS varchar(20)), \u0027|\u0027,\n        CAST(m.PositionID AS varchar(20))\n    ) AS __value\nFROM [BALPS].[dbo].[MeasSessionIndex] AS m\nWHERE\n    m.SerialBoardID = ${sb_id:sqlstring}\n    AND m.ProtectBoardID = ${pb_id:sqlstring}\n    AND m.StartTime \u003e= DATEADD(HOUR, -4, $__timeFrom())\n    AND m.StartTime \u003c= DATEADD(HOUR, 0, $__timeTo())\nORDER BY __text;",
+                                        "hide":  2,
+                                        "includeAll":  true,
+                                        "label":  "Slot",
+                                        "multi":  true,
+                                        "name":  "slot_key",
+                                        "options":  [
+
+                                                    ],
+                                        "query":  "SELECT DISTINCT\n    CONCAT(\n        CAST(m.StoreHouseID AS varchar(20)), \u0027|\u0027,\n        CAST(m.PalletPosition AS varchar(20)), \u0027|\u0027,\n        CAST(m.PositionID AS varchar(20))\n    ) AS __text,\n    CONCAT(\n        CAST(m.StoreHouseID AS varchar(20)), \u0027|\u0027,\n        CAST(m.PalletPosition AS varchar(20)), \u0027|\u0027,\n        CAST(m.PositionID AS varchar(20))\n    ) AS __value\nFROM [BALPS].[dbo].[MeasSessionIndex] AS m\nWHERE\n    m.SerialBoardID = ${sb_id:sqlstring}\n    AND m.ProtectBoardID = ${pb_id:sqlstring}\n    AND m.StartTime \u003e= DATEADD(HOUR, -4, $__timeFrom())\n    AND m.StartTime \u003c= DATEADD(HOUR, 0, $__timeTo())\nORDER BY __text;",
+                                        "refresh":  2,
+                                        "regex":  "",
+                                        "skipUrlSync":  false,
+                                        "sort":  1,
+                                        "type":  "query"
+                                    }
+                                ]
+                   },
+    "time":  {
+                 "from":  "now-5m",
+                 "to":  "now"
+             },
+    "timepicker":  {
+                       "refresh_intervals":  [
+                                                 "5s",
+                                                 "10s",
+                                                 "30s",
+                                                 "1m",
+                                                 "5m",
+                                                 "15m",
+                                                 "30m",
+                                                 "1h",
+                                                 "2h",
+                                                 "1d"
+                                             ]
+                   },
+    "timezone":  "",
+    "title":  "SerialBoard Network Monitor",
+    "uid":  "5W0HzLiF7I",
+    "version":  1,
+    "weekStart":  ""
+}

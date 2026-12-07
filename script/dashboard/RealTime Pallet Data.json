@@ -1218,7 +1218,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_1}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_1}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -1361,7 +1361,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_2}\u0026var-rack_id=${rack_id}\n\r\n\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_2}\u0026var-rack_id=${rack_id}\n\r\n\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -1498,7 +1498,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_3}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_3}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -1635,7 +1635,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_4}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_4}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -1772,7 +1772,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_5}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_5}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -1909,7 +1909,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_6}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_6}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -2019,7 +2019,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_1}\u0026var-rack_id=${rack_id}\n\r\n\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_1}\u0026var-rack_id=${rack_id}\n\r\n\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -3236,7 +3236,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_7}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_7}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -3373,7 +3373,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_8}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_8}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -3510,7 +3510,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_9}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_9}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -3647,7 +3647,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_10}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_10}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -3784,7 +3784,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_11}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_11}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -3921,7 +3921,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_12}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=R\u0026var-serialboard_id=${r_sb_id}\u0026var-qrcode_list=${qrcode_12}\u0026var-rack_id=${rack_id}\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -4031,7 +4031,7 @@
                                      {
                                          "targetBlank":  true,
                                          "title":  "",
-                                         "url":  "http://${ip}:3000/d/AfMRuoTMwa/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_1}\u0026var-rack_id=${rack_id}\n\r\n\u0026var-ip=${ip}"
+                                         "url":  "http://${ip}:3000/d/saCA5up6EH/ccms-cell-detail-monitor?orgId=1\u0026refresh=5s\u0026from=now-30m\u0026to=now\u0026var-pallet_position=L\u0026var-serialboard_id=${l_sb_id}\u0026var-qrcode_list=${qrcode_1}\u0026var-rack_id=${rack_id}\n\r\n\u0026var-ip=${ip}"
                                      }
                                  ],
                        "options":  {
@@ -4677,7 +4677,7 @@
                    },
     "timezone":  "",
     "title":  "RealTime Pallet Data",
-    "uid":  "Wt22VyPG8i",
+    "uid":  "wGj2B3yQ19",
     "version":  1,
     "weekStart":  ""
 }

@@ -532,6 +532,31 @@ class msg_cache:
         except Exception:
             self.influxdb_obj.write_log_influxdb("ERROR", f"clear_operation_cache failed [msg_cache]\n{self.logger.get_slim_error_log()}", "system")
 
+    def clear_rack_state(self, rack_id: str):
+        """Remove all in-memory operation and status data for one Rack.
+
+        A W2002 request replaces the board pair assigned to a Rack. If that
+        request fails before the new mapping is committed, retaining the old
+        cache lets a following W2003 target the previous cycle's
+        SerialBoardIDs. Clearing the complete Rack snapshot makes the failed
+        cycle fail closed instead.
+        """
+        try:
+            normalized_rack_id = self._normalize_rack_id(rack_id)
+            self.cache.pop(normalized_rack_id, None)
+            try:
+                self.rackinfo.pop(int(normalized_rack_id), None)
+            except (TypeError, ValueError):
+                self.rackinfo.pop(normalized_rack_id, None)
+            return True
+        except Exception:
+            self.influxdb_obj.write_log_influxdb(
+                "ERROR",
+                f"clear_rack_state failed [msg_cache]\n{self.logger.get_slim_error_log()}",
+                "system",
+            )
+            return False
+
     def update_rack_info(self, rack_id: int, **kwargs) -> None:
         """
         Update fields of a specific rack.
@@ -583,8 +608,62 @@ class msg_aggeregation:
             self.logging = cache.logging
             self.influxdb_obj = influxdb_obj
             self.mssql_obj = mssql_obj
+            self.meas_map_obj = None
         except Exception:
             self.influxdb_obj.write_log_influxdb("ERROR", f"init failed [msg_aggeregation]\n{self.logger.get_slim_error_log()}", "system")
+
+    @staticmethod
+    def _operation_failed(fields: RackFields) -> bool:
+        """Return True when either pallet reports a non-zero result."""
+        for pallet_key in ("palletL", "palletR"):
+            raw_pallet = fields.get(pallet_key)
+            if not raw_pallet:
+                return True
+            try:
+                pallet = json.loads(raw_pallet)
+                return_code = int(
+                    pallet.get("ReturnCode", {}).get("0", 0)
+                )
+            except (TypeError, ValueError, json.JSONDecodeError):
+                return True
+            if return_code != 0:
+                return True
+        return False
+
+    def _clear_failed_rack_state(self, rack_id, meas_map_obj):
+        """Invalidate every state source after a failed Task operation."""
+        self.cache.clear_rack_state(rack_id)
+        mapping_obj = meas_map_obj
+        if not callable(
+            getattr(mapping_obj, "delete_serial_board_id_entry", None)
+        ):
+            mapping_obj = getattr(self, "meas_map_obj", None)
+        if mapping_obj is not None:
+            try:
+                mapping_obj.delete_serial_board_id_entry(rack_id)
+            except Exception:
+                pass
+
+        if self.mssql_obj is None:
+            return
+
+        clear_task_table = getattr(self.mssql_obj, "clear_task_table", None)
+        if callable(clear_task_table):
+            try:
+                clear_task_table(rack_id=rack_id)
+            except Exception:
+                pass
+
+        delete_rack_status = getattr(
+            self.mssql_obj,
+            "delete_rack_status",
+            None,
+        )
+        if callable(delete_rack_status):
+            try:
+                delete_rack_status(self.mssql_obj, rack_id)
+            except Exception:
+                pass
 
     def process_ready(self, meas_map_obj):
         """Check ready operations and prepare reply messages.
@@ -614,6 +693,20 @@ class msg_aggeregation:
                     msg_name, request_xml = self.create_reply_w2005_xml(
                         rack_id,
                         fields,
+                        meas_map_obj,
+                    )
+
+                # W2002/W2003 outer replies are intentionally normalized to
+                # ReturnCode=0 for CCS compatibility. Use the pallet result
+                # before consuming the cache so a failed operation still
+                # invalidates the Rack and cannot be followed by a W2003 that
+                # reuses a previous cycle's SerialBoardIDs.
+                if (
+                    operation in ("W2002", "W2003")
+                    and self._operation_failed(fields)
+                ):
+                    self._clear_failed_rack_state(
+                        rack_id,
                         meas_map_obj,
                     )
                 if operation != "W3001":
@@ -1292,6 +1385,7 @@ class cache_api:
         try:
             self.influxdb_obj = influxdb_obj
             self.mssql_obj = mssql_obj
+            self.meas_map_obj = None
             self.cache = msg_cache(influxdb_obj)
             self.aggregator = msg_aggeregation(
                 self.cache,
@@ -1302,6 +1396,11 @@ class cache_api:
             self.logging = self.cache.logging
         except Exception:
             self.influxdb_obj.write_log_influxdb("ERROR", f"init failed [cache_api]\n{self.logger.get_slim_error_log()}", "system")
+
+    def bind_meas_map(self, meas_map_obj) -> None:
+        """Bind the owner of the Rack-to-SerialBoard mapping."""
+        self.meas_map_obj = meas_map_obj
+        self.aggregator.meas_map_obj = meas_map_obj
 
     def process_msg(self, meas_map_obj):
         """
@@ -1314,6 +1413,10 @@ class cache_api:
             None
         """
         try:
+            if callable(
+                getattr(meas_map_obj, "delete_serial_board_id_entry", None)
+            ):
+                self.bind_meas_map(meas_map_obj)
             # Poll aggregator every cycle
             rack_id, msg_name, msg_xml = self.aggregator.process_ready(meas_map_obj)
             if msg_xml:
@@ -1336,6 +1439,57 @@ class cache_api:
             request_info,
             update_time,
         )
+
+    def clear_rack_state(
+        self,
+        rack_id: str,
+        meas_map_obj=None,
+        clear_tasks: bool = False,
+    ) -> bool:
+        """Clear transient state for a Rack and optionally its Task rows.
+
+        This is best-effort per backing store: one stale state source must
+        not prevent the other sources from being invalidated. ``clear_tasks``
+        is used after a failed W2002/W2003 operation; successful W2002 setup
+        is allowed to keep its newly created Tasks.
+        """
+        success = True
+        try:
+            success = self.cache.clear_rack_state(rack_id) and success
+        except Exception:
+            success = False
+
+        if meas_map_obj is not None:
+            try:
+                meas_map_obj.delete_serial_board_id_entry(rack_id)
+            except Exception:
+                success = False
+
+        if self.mssql_obj is not None:
+            if clear_tasks:
+                clear_task_table = getattr(
+                    self.mssql_obj,
+                    "clear_task_table",
+                    None,
+                )
+                if callable(clear_task_table):
+                    try:
+                        clear_task_table(rack_id=rack_id)
+                    except Exception:
+                        success = False
+
+            delete_rack_status = getattr(
+                self.mssql_obj,
+                "delete_rack_status",
+                None,
+            )
+            if callable(delete_rack_status):
+                try:
+                    delete_rack_status(self.mssql_obj, rack_id)
+                except Exception:
+                    success = False
+
+        return success
 
     def handle_mpd_data(
         self,

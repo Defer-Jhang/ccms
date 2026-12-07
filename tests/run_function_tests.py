@@ -25,6 +25,8 @@ ENABLED_CASES = [
     'C01-4 MPD heartbeat 60s',
     'C01-3 both tasks ready',
     'W2002 duplicate replacement',
+    'W1001 Right NoResponse duplicate tags',
+    'W1001 right ALARM prevents NoResponse',
     'C01-1/C01-2 W0001/W0002 XML',
     'C01-1 time boundary/invalid',
     'C01-4 MPD end 5s',

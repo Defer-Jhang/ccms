@@ -69,6 +69,7 @@ class message_api:
             self.last_alarm_stop = None
             self.alarm_stop_shid = {}
             self.msg_cache = cache_api(self.influxdb_obj, self.mssql_obj)
+            self.msg_cache.bind_meas_map(self.meas_map_obj)
             self.operation_started_at = {}
             self.last_time_perf = time.time()
         except Exception:
@@ -1126,6 +1127,16 @@ class message_api:
             # =========================================================
             if message_name == "StoreHouseStatusRequest":
 
+                # Invalidate the previous cycle before attempting to install
+                # this Rack's new board pair. If validation or Task creation
+                # fails, W2003 must not fall back to the old mapping. A
+                # successful W2002 will repopulate the mapping below.
+                self.msg_cache.clear_rack_state(
+                    storehouse_id,
+                    self.meas_map_obj,
+                    clear_tasks=False,
+                )
+
                 # Register Task information
                 self.meas_map_obj.update_task_info(xml_string)
 
@@ -1264,22 +1275,15 @@ class message_api:
                     self.redis_obj.delete(left_serial_board_id)
                     self.redis_obj.delete(right_serial_board_id)
 
-                    rack_id = storehouse_id
-
-                    self.mssql_obj.delete_rack_status(
-                        self.mssql_obj,
-                        rack_id
-                    )
-
                     self.mssql_obj.create_rack_status(
                         self.mssql_obj,
-                        rack_id,
+                        storehouse_id,
                         left_serial_board_id
                     )
 
                     self.mssql_obj.create_rack_status(
                         self.mssql_obj,
-                        rack_id,
+                        storehouse_id,
                         right_serial_board_id
                     )
 
@@ -1533,6 +1537,21 @@ class message_api:
                 f"Handle message failed\n"
                 f"{self.logger.get_slim_error_log()}"
             )
+
+            # The W2002 branch clears the old mapping before doing any work.
+            # Repeat the full cleanup on an exception so partially-created
+            # Tasks/RackStatus rows are also removed and a later W2003 fails
+            # closed instead of targeting stale boards.
+            if message_name == "StoreHouseStatusRequest" and storehouse_id not in (
+                None,
+                "",
+                "None",
+            ):
+                self.msg_cache.clear_rack_state(
+                    storehouse_id,
+                    self.meas_map_obj,
+                    clear_tasks=True,
+                )
 
             # ---------------------------------------------------------
             # Send one rack-level NG response from this outermost handler.

@@ -325,6 +325,9 @@ class CCMSFixtureTest(unittest.TestCase):
         "test_c02_w2002_large_recipe_alternates_15_steps_and_ends_end": "C02-1 15-step CC/REST",
         "test_c02_w2002_config_parser_accepts_exact_recipe_and_rejects_whole_request_on_mismatch": "C02-1 key mismatch reject",
         "test_c02_w2003_switch_protection_parameter_reply": "C02-2 W2003 REST/CC/END",
+        "test_w2002_failure_clears_rack_state_before_w2003": "W2002 failure clears Rack state",
+        "test_w1001_right_no_response_reproduces_duplicate_alarm_logs": "W1001 Right NoResponse duplicate tags",
+        "test_w1001_right_alarm_does_not_become_no_response": "W1001 right ALARM prevents NoResponse",
         "test_c03_w2004_status_priority_ok_ng_water": "C03 W2004 OK/NG/Water",
         "test_c04_w2004_missing_rack_is_no_response": "C04 W2004 NoResponse",
         "test_c05_w2005_stop_reply_ok_and_exception": "C05 W2005 OK/NG",
@@ -951,6 +954,53 @@ class CCMSFixtureTest(unittest.TestCase):
         self.assertEqual("OK", root.findtext("./BODY/NGStatus"))
         self.assertEqual("0", root.findtext("./RETURN/RETURNCODE"))
 
+    def test_w2002_failure_clears_rack_state_before_w2003(self):
+        class MSSQL:
+            def __init__(self):
+                self.clear_task_calls = []
+                self.delete_rack_calls = []
+
+            def clear_task_table(self, **kwargs):
+                self.clear_task_calls.append(kwargs)
+
+            def delete_rack_status(self, *args, **kwargs):
+                self.delete_rack_calls.append((args, kwargs))
+
+        mssql = MSSQL()
+        fixture = cache_api(self.influx, mssql)
+        meas_map = meas_map_api(self.influx, protect_params=self.params)
+        meas_map.serial_board_list[7] = ["C00007", "C00008"]
+        fixture.cache.rackinfo[7] = {"serialboardL": "C00007"}
+
+        for side, serial in (("L", "C00037"), ("R", "C00038")):
+            fixture.cache.update_cache(
+                "7",
+                "W2002",
+                side,
+                status_payload(
+                    rack_id=7,
+                    side=side,
+                    serial=serial,
+                    return_code=1,
+                    message_name="StoreHouseStatusRequest",
+                    transaction_id="T-2002",
+                    trx_id="X-2002",
+                ),
+            )
+
+        fixture.bind_meas_map(meas_map)
+        rack_id, message_name, response = fixture.process_msg(
+            meas_map.get_task_info()
+        )
+
+        self.assertEqual("7", rack_id)
+        self.assertEqual("StoreHouseStatusReply", message_name)
+        self.assertEqual("0", ET.fromstring(response).findtext("./RETURN/RETURNCODE"))
+        self.assertNotIn("7", meas_map.serial_board_list)
+        self.assertNotIn(7, fixture.cache.rackinfo)
+        self.assertEqual([{"rack_id": "7"}], mssql.clear_task_calls)
+        self.assertEqual(1, len(mssql.delete_rack_calls))
+
     def test_c03_w2004_status_priority_ok_ng_water(self):
         aggregator = self.new_aggregator()
         cases = [((0, 0), "OK", "0"), ((1, 0), "NG", "1"), ((2, 1), "Water", "2")]
@@ -1086,6 +1136,143 @@ class CCMSFixtureTest(unittest.TestCase):
         self.assertEqual(
             ["AlarmStopReport", "JudgmentCompletionNotificationReply", "StoreHouseNGCheckReply"],
             [w1001[0], w2005[0], w2004[0]],
+        )
+
+    def test_w1001_right_no_response_reproduces_duplicate_alarm_logs(self):
+        """Reproduce the reported rack-level W1001 log pair."""
+
+        cache = msg_cache(self.influx)
+        left_alarm = alarm_payload(
+            rack_id=16,
+            side="L",
+            serial="C00024",
+            protect="PCB0002401",
+            return_code=1,
+        )
+        self.assertTrue(
+            cache.update_cache(
+                "16",
+                "W1001",
+                "L",
+                left_alarm,
+                update_time=100.0,
+            )
+        )
+
+        # W1001 waits only two seconds after the first pallet response.
+        with patch("balps.system_cache.time.time", return_value=102.0):
+            ready = cache.get_ready_operations_cache(
+                response_alarm_wait_period=2.0,
+            )
+
+        self.assertEqual(1, len(ready))
+        fields = ready[0][2]
+        self.assertEqual(
+            3,
+            json.loads(fields["palletR"])["ReturnCode"]["0"],
+        )
+
+        class ActiveTaskStore:
+            def query_db_pd(self, _query):
+                return pd.DataFrame(
+                    [
+                        {
+                            "task_name": "C00024",
+                            "pallet_info": (
+                                "<MESSAGE><BODY><PalletInfo><Pallet>"
+                                "<PalletPosition>L</PalletPosition>"
+                                "</Pallet></PalletInfo></BODY></MESSAGE>"
+                            ),
+                        },
+                        {
+                            "task_name": "C00023",
+                            "pallet_info": (
+                                "<MESSAGE><BODY><PalletInfo><Pallet>"
+                                "<PalletPosition>R</PalletPosition>"
+                                "</Pallet></PalletInfo></BODY></MESSAGE>"
+                            ),
+                        },
+                    ]
+                )
+
+        aggregator = msg_aggeregation(
+            cache,
+            self.influx,
+            ActiveTaskStore(),
+        )
+        message_name, response_xml = aggregator.create_request_w1001_xml(
+            "16",
+            fields,
+        )
+        response_root = ET.fromstring(response_xml)  # noqa: S314
+        return_message = response_root.findtext(
+            "./RETURN/RETURNMESSAGE"
+        )
+        self.assertEqual("AlarmStopReport", message_name)
+        self.assertEqual("NG", response_root.findtext("./BODY/NGStatus"))
+        self.assertEqual(
+            "Right Pallet No Response (SerialBoardID: C00023)",
+            return_message,
+        )
+
+        # The outgoing rack-level response is logged once per rack mapping.
+        # Both points therefore contain the same message, but have different
+        # serialboard_id tags, matching the reported two LOG rows.
+        class RackMapping:
+            serial_board_list = {"16": ["C00024", "C00023"]}
+
+        api = object.__new__(message_api)
+        api.influxdb_obj = self.influx
+        api.meas_map_obj = RackMapping()
+        api.logger = FakeLogging()
+        api._log_non_ok_response(
+            "AlarmStopReport",
+            response_xml,
+            "system",
+            "16",
+        )
+
+        error_logs = [
+            entry
+            for entry in self.influx.logs
+            if entry[0] == "log" and entry[1] == "ERROR"
+        ]
+        self.assertEqual(2, len(error_logs))
+        self.assertEqual(
+            {"C00023", "C00024"},
+            {entry[3] for entry in error_logs},
+        )
+        self.assertEqual(1, len({entry[2] for entry in error_logs}))
+        self.assertIn("Right Pallet No Response", error_logs[0][2])
+        self.assertIn("SerialBoardID: C00023", error_logs[0][2])
+
+    def test_w1001_right_alarm_does_not_become_no_response(self):
+        """A received right AlarmStopReport must satisfy the right slot."""
+
+        aggregator = self.new_aggregator()
+        _message_name, response_xml = aggregator.create_request_w1001_xml(
+            "16",
+            {
+                "palletL": alarm_payload(
+                    rack_id=16,
+                    side="L",
+                    serial="C00024",
+                    protect="PCB0002401",
+                    return_code=1,
+                ),
+                "palletR": alarm_payload(
+                    rack_id=16,
+                    side="R",
+                    serial="C00023",
+                    protect="PCB0002301",
+                    return_code=1,
+                ),
+            },
+        )
+        response_root = ET.fromstring(response_xml)  # noqa: S314
+        self.assertNotIn(
+            "No Response",
+            response_root.findtext("./RETURN/RETURNMESSAGE") or "",
         )
 
     def test_protect_parameter_exact_key_order_is_accepted(self):

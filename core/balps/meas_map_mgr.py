@@ -768,8 +768,22 @@ class meas_map_api:
             >>> meas_map_obj.delete_serial_board_id_entry(storehouse_id)
         """
         try:
-            if storehouse_id in self.serial_board_list:
-                del self.serial_board_list[storehouse_id]
+            # Requests normally use a string StoreHouseID, while a few
+            # internal callers use an integer. Remove either representation
+            # so a failed W2002 cannot leave a stale Rack mapping behind.
+            normalized = str(storehouse_id).strip()
+            if normalized[:1].upper() == "R":
+                normalized = normalized[1:].strip()
+            matching_keys = [
+                key
+                for key in list(self.serial_board_list)
+                if (
+                    str(key).strip().lstrip("Rr").strip()
+                    == normalized
+                )
+            ]
+            for key in matching_keys:
+                del self.serial_board_list[key]
         except Exception:
             self.influxdb_obj.write_log_influxdb("ERROR", f"Failed to delete SerialBoardIDs from Rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}", "system")
             self.logging.error(f"Failed to delete SerialBoardIDs from Rack [R{storehouse_id}]\n{self.logger.get_slim_error_log()}")

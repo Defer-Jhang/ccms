@@ -431,12 +431,14 @@ class mssql_api:
         except Exception:
             self.logging.error(f"delete_db_table failed\n{self.logger.get_slim_error_log()}")
 
-    def clear_task_table(self, is_all_clear=False, sb_id=""):
+    def clear_task_table(self, is_all_clear=False, sb_id="", rack_id=None):
         """
         Mark task rows as deleted without removing their history.
 
         Args:
-            None
+            is_all_clear: Mark every task as deleted.
+            sb_id: Mark one SerialBoardID task as deleted.
+            rack_id: Mark all tasks currently assigned to one Rack as deleted.
 
         Returns:
             None
@@ -452,6 +454,18 @@ class mssql_api:
                         UPDATE dbo.Task
                         SET active = 0, is_delete = 1
                     """))
+                elif rack_id not in (None, ""):
+                    # Keep active=1 so TaskManager's deleted-task pass can
+                    # stop a still-running FlowControl process.  Only the
+                    # current Rack is affected; task history remains intact.
+                    connection.execute(
+                        text("""
+                            UPDATE dbo.Task
+                            SET is_delete = 1
+                            WHERE is_delete = 0 AND sh_id = :rack_id
+                        """),
+                        {"rack_id": rack_id},
+                    )
                 else:
                     connection.execute(text("Update dbo.Task SET is_delete = 1 WHERE is_delete = 0 AND task_name= :task_name"), {"task_name": sb_id})
                 connection.commit()

@@ -1,4 +1,14 @@
 ﻿{
+    "__inputs":  [
+                     {
+                         "name":  "DS_INFLUXDB",
+                         "label":  "InfluxDB",
+                         "description":  "",
+                         "type":  "datasource",
+                         "pluginId":  "influxdb",
+                         "pluginName":  "InfluxDB"
+                     }
+                 ],
     "annotations":  {
                         "list":  [
                                      {
@@ -152,7 +162,7 @@
                                                               "uid":  "${DS_INFLUXDB}"
                                                           },
                                            "hide":  false,
-                                           "query":  "import \"array\"\r\nimport \"regexp\"\r\nimport \"strings\"\r\n\r\nsearchText = ${message_filter:doublequote}\r\n\r\nsearchTerms =\r\n    strings.split(\r\n        v: strings.replaceAll(\r\n            v: searchText,\r\n            t: \"|\",\r\n            u: \",\"\r\n        ),\r\n        t: \",\"\r\n    )\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            strings.toLower(\r\n                v: strings.trimSpace(v: x)\r\n            )\r\n        )\r\n        |\u003e array.filter(fn: (x) =\u003e\r\n            x != \"\"\r\n        )\r\n\r\n// å»ºç«åé¸ç¨ Regexï¼ä»»ä¸ééµå­ç¬¦åå³å¯\r\nsearchRegexTerms =\r\n    searchTerms\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            regexp.quoteMeta(v: x)\r\n        )\r\n\r\nsearchPatternText =\r\n    if length(arr: searchRegexTerms) == 0 then\r\n        \".*\"\r\n    else\r\n        strings.joinStr(\r\n            arr: searchRegexTerms,\r\n            v: \"|\"\r\n        )\r\n\r\nsearchPattern =\r\n    regexp.compile(\r\n        v: searchPatternText\r\n    )\r\n\r\n// æçµå¤æ·ï¼ææééµå­é½å¿\u0085é å­å¨\r\ncontainsAllTerms = (line, terms) =\u003e\r\n    length(\r\n        arr: terms\r\n            |\u003e array.filter(fn: (x) =\u003e\r\n                strings.containsStr(\r\n                    v: line,\r\n                    substr: x\r\n                )\r\n            )\r\n    ) == length(arr: terms)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"logs\" and\r\n            r[\"_field\"] == \"message\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${log_level}\" == \"All\" or\r\n            r[\"level\"] == \"${log_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${log_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${log_serialboard_id}\"\r\n        )\r\n\r\n        // ç¬¬ä¸éæ®µï¼å¿«éç¯©é¸è³å°å\u0085å«ä¸åééµå­çè³æ\r\n        |\u003e filter(fn: (r) =\u003e\r\n            length(arr: searchTerms) == 0 or\r\n            regexp.matchRegexpString(\r\n                r: searchPattern,\r\n                v: strings.toLower(v: r._value)\r\n            )\r\n        )\r\n\r\n        // ç¬¬äºéæ®µï¼ç¢ºèªææééµå­é½å­å¨\r\n        |\u003e filter(fn: (r) =\u003e\r\n            length(arr: searchTerms) == 0 or\r\n            containsAllTerms(\r\n                line: strings.toLower(v: r._value),\r\n                terms: searchTerms\r\n            )\r\n        )\r\n\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(\r\n            columns: [\"_time\"],\r\n            desc: true\r\n        )\r\n        |\u003e limit(n: ${record_limit})\r\n        |\u003e rename(columns: {\r\n            _time: \"Time\",\r\n            _value: \"Line\"\r\n        })\r\n        |\u003e keep(columns: [\r\n            \"Time\",\r\n            \"Line\",\r\n            \"level\",\r\n            \"serialboard_id\"\r\n        ])\r\n\r\ndata",
+                                           "query":  "import \"array\"\r\nimport \"regexp\"\r\nimport \"strings\"\r\n\r\nsearchText = ${message_filter:doublequote}\r\n\r\nsearchTerms =\r\n    strings.split(\r\n        v: strings.replaceAll(\r\n            v: searchText,\r\n            t: \"|\",\r\n            u: \",\"\r\n        ),\r\n        t: \",\"\r\n    )\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            strings.toLower(\r\n                v: strings.trimSpace(v: x)\r\n            )\r\n        )\r\n        |\u003e array.filter(fn: (x) =\u003e\r\n            x != \"\"\r\n        )\r\n\r\n// Ã¥Â»ÂºÃ§Â«ÂÃ¥ÂÂÃ©ÂÂ¸Ã§ÂÂ¨ RegexÃ¯Â¼ÂÃ¤Â»Â»Ã¤Â¸ÂÃ©ÂÂÃ©ÂÂµÃ¥Â­ÂÃ§Â¬Â¦Ã¥ÂÂÃ¥ÂÂ³Ã¥ÂÂ¯\r\nsearchRegexTerms =\r\n    searchTerms\r\n        |\u003e array.map(fn: (x) =\u003e\r\n            regexp.quoteMeta(v: x)\r\n        )\r\n\r\nsearchPatternText =\r\n    if length(arr: searchRegexTerms) == 0 then\r\n        \".*\"\r\n    else\r\n        strings.joinStr(\r\n            arr: searchRegexTerms,\r\n            v: \"|\"\r\n        )\r\n\r\nsearchPattern =\r\n    regexp.compile(\r\n        v: searchPatternText\r\n    )\r\n\r\n// Ã¦ÂÂÃ§ÂµÂÃ¥ÂÂ¤Ã¦ÂÂ·Ã¯Â¼ÂÃ¦ÂÂÃ¦ÂÂÃ©ÂÂÃ©ÂÂµÃ¥Â­ÂÃ©ÂÂ½Ã¥Â¿Â\u0085Ã©Â ÂÃ¥Â­ÂÃ¥ÂÂ¨\r\ncontainsAllTerms = (line, terms) =\u003e\r\n    length(\r\n        arr: terms\r\n            |\u003e array.filter(fn: (x) =\u003e\r\n                strings.containsStr(\r\n                    v: line,\r\n                    substr: x\r\n                )\r\n            )\r\n    ) == length(arr: terms)\r\n\r\ndata =\r\n    from(bucket: \"${bucket}\")\r\n        |\u003e range(\r\n            start: v.timeRangeStart,\r\n            stop: v.timeRangeStop\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            r[\"_measurement\"] == \"logs\" and\r\n            r[\"_field\"] == \"message\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${log_level}\" == \"All\" or\r\n            r[\"level\"] == \"${log_level}\"\r\n        )\r\n        |\u003e filter(fn: (r) =\u003e\r\n            \"${log_serialboard_id}\" == \"All\" or\r\n            r[\"serialboard_id\"] == \"${log_serialboard_id}\"\r\n        )\r\n\r\n        // Ã§Â¬Â¬Ã¤Â¸ÂÃ©ÂÂÃ¦Â®ÂµÃ¯Â¼ÂÃ¥Â¿Â«Ã©ÂÂÃ§Â¯Â©Ã©ÂÂ¸Ã¨ÂÂ³Ã¥Â°ÂÃ¥ÂÂ\u0085Ã¥ÂÂ«Ã¤Â¸ÂÃ¥ÂÂÃ©ÂÂÃ©ÂÂµÃ¥Â­ÂÃ§ÂÂÃ¨Â³ÂÃ¦ÂÂ\r\n        |\u003e filter(fn: (r) =\u003e\r\n            length(arr: searchTerms) == 0 or\r\n            regexp.matchRegexpString(\r\n                r: searchPattern,\r\n                v: strings.toLower(v: r._value)\r\n            )\r\n        )\r\n\r\n        // Ã§Â¬Â¬Ã¤ÂºÂÃ©ÂÂÃ¦Â®ÂµÃ¯Â¼ÂÃ§Â¢ÂºÃ¨ÂªÂÃ¦ÂÂÃ¦ÂÂÃ©ÂÂÃ©ÂÂµÃ¥Â­ÂÃ©ÂÂ½Ã¥Â­ÂÃ¥ÂÂ¨\r\n        |\u003e filter(fn: (r) =\u003e\r\n            length(arr: searchTerms) == 0 or\r\n            containsAllTerms(\r\n                line: strings.toLower(v: r._value),\r\n                terms: searchTerms\r\n            )\r\n        )\r\n\r\n        |\u003e group(columns: [])\r\n        |\u003e sort(\r\n            columns: [\"_time\"],\r\n            desc: true\r\n        )\r\n        |\u003e limit(n: ${record_limit})\r\n        |\u003e rename(columns: {\r\n            _time: \"Time\",\r\n            _value: \"Line\"\r\n        })\r\n        |\u003e keep(columns: [\r\n            \"Time\",\r\n            \"Line\",\r\n            \"level\",\r\n            \"serialboard_id\"\r\n        ])\r\n\r\ndata",
                                            "refId":  "B"
                                        },
                                        {
@@ -559,17 +569,7 @@
                    },
     "timezone":  "",
     "title":  "Logger Data",
-    "uid":  "GXhYV6QAmS",
-    "version":  8,
-    "weekStart":  "",
-    "__inputs":  [
-                     {
-                         "name":  "DS_INFLUXDB",
-                         "label":  "InfluxDB",
-                         "description":  "",
-                         "type":  "datasource",
-                         "pluginId":  "influxdb",
-                         "pluginName":  "InfluxDB"
-                     }
-                 ]
+    "uid":  "GRUEzyUu1F",
+    "version":  1,
+    "weekStart":  ""
 }
